@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { avatarFor, coverFor } from "@/config/covers";
 import { heroFor } from "@/config/heroes";
+import { useCollectionPreview } from "@/hooks/useCollectionPreview";
 import { wordmarkFor } from "@/config/wordmarks";
 import { discordFor, websiteFor, xAccountFor } from "@/config/socials";
 import { Wordmark } from "@/components/Wordmark";
@@ -55,7 +56,14 @@ export function CollectionHero({
 }) {
   const t = useT();
   const hero = heroFor(address);
-  const covers = coverFor(address);
+  const named = coverFor(address);
+  /*
+    Nothing named for this collection: its own artwork, read from the chain.
+    Asked only when neither a banner nor thumbnails exist, so a custom header
+    is never replaced and costs nothing extra.
+  */
+  const preview = useCollectionPreview(address, hero === undefined && named === undefined);
+  const covers = named ?? (preview.length > 0 ? preview : undefined);
   const mark = wordmarkFor(address);
   const x = xAccountFor(address);
   const site = websiteFor(address);
@@ -68,7 +76,7 @@ export function CollectionHero({
    * the avatar is what a piece of it looks like — and a collection with a
    * composed banner still wants its token art in the round.
    */
-  const avatar = avatarFor(address);
+  const avatar = avatarFor(address) ?? preview[0];
 
   return (
     <header className="ch">
