@@ -36,23 +36,81 @@ const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? "";
  * wallet through EIP-6963 and adds each as its own named connector, so what the
  * picker shows is usually longer than what is written here.
  */
+/**
+ * WalletConnect without its telemetry (2026-12-09).
+ *
+ * Every page load sent an `INITIALIZE` event to pulse.walletconnect.org, about
+ * 0.8s in, before anyone had touched Connect: wagmi builds every connector's
+ * provider while it restores a session, building the WalletConnect provider
+ * builds its QR modal (Reown AppKit), and AppKit reports itself on start-up
+ * whenever its `features.analytics` flag is on, which is its default. The
+ * privacy policy says the site uses no third-party trackers; this is what makes
+ * that true.
+ *
+ * Two separate switches, because there are two separate senders:
+ *
+ *   - `telemetryEnabled: false` stops WalletConnect's core, which batches
+ *     connection errors to the same host. It is a real option that
+ *     `EthereumProvider.init` forwards to the core, but wagmi's parameter type
+ *     does not list it, so the parameters are built as a variable first: a
+ *     variable is not checked for extra properties the way a literal is.
+ *
+ *   - AppKit's flag cannot be passed in at all. The provider builds AppKit's
+ *     options itself (`convertWCMToAppKitOptions`) and forwards only
+ *     `email: false, socials: false` as features, so analytics keeps its
+ *     default. But AppKit *merges* those features into its options store
+ *     rather than replacing it, so setting `analytics: false` in that store
+ *     before AppKit starts survives the merge. `getProvider` is the one door
+ *     every connector method goes through on the way to building the
+ *     provider, so the flag is set there, once, just before the first build.
+ *
+ * `@reown/appkit-controllers` is AppKit's own store, installed with it and
+ * resolved to the same single copy (one entry in package-lock). It is imported
+ * lazily so extension users do not download it for nothing. If a future AppKit
+ * moves the flag, the import or the call fails quietly and the connector works
+ * exactly as before; only the beacon comes back. Check with the Network panel:
+ * nothing should go to pulse.walletconnect.org on a page load.
+ *
+ * What still goes out on load is `api.web3modal.org/appkit/v1/config`, which is
+ * how the modal learns which wallets to list. That is the feature itself.
+ */
+const wcParameters = {
+  projectId: wcProjectId,
+  // The wallet shows these while asking to connect.
+  metadata: {
+    name: "ValueMint",
+    description: "NFT marketplace on ValueChain",
+    url: "https://www.valuemint.store",
+    icons: ["https://www.valuemint.store/icon.png"],
+  },
+  showQrModal: true,
+  telemetryEnabled: false,
+};
+
+type WalletConnectFn = ReturnType<typeof walletConnect>;
+
+let appKitAnalyticsOff: Promise<void> | undefined;
+
+function withoutAppKitAnalytics(create: WalletConnectFn): WalletConnectFn {
+  return ((config: Parameters<WalletConnectFn>[0]) => {
+    const connector = create(config);
+    const getProvider = connector.getProvider;
+    return {
+      ...connector,
+      async getProvider(...args: Parameters<typeof getProvider>) {
+        appKitAnalyticsOff ??= import("@reown/appkit-controllers")
+          .then(({ OptionsController }) => OptionsController.setFeatures({ analytics: false }))
+          .catch(() => undefined);
+        await appKitAnalyticsOff;
+        return getProvider.apply(this, args);
+      },
+    };
+  }) as WalletConnectFn;
+}
+
 const connectors = [
   injected({ shimDisconnect: true }),
-  ...(wcProjectId === ""
-    ? []
-    : [
-        walletConnect({
-          projectId: wcProjectId,
-          // The wallet shows these while asking to connect.
-          metadata: {
-            name: "ValueMint",
-            description: "NFT marketplace on ValueChain",
-            url: "https://www.valuemint.store",
-            icons: ["https://www.valuemint.store/icon.png"],
-          },
-          showQrModal: true,
-        }),
-      ]),
+  ...(wcProjectId === "" ? [] : [withoutAppKitAnalytics(walletConnect(wcParameters))]),
 ];
 
 /**
