@@ -88,16 +88,22 @@
  * Tabular and a tier quieter, so a tab reads as its word first and its size
  * second. At the label's own weight the two compete and the row turns into a
  * table of numbers.
+ *
+ * Quieter through size and weight, not through a fainter ink (2026-12-09).
+ * It was `--ink-4`, which tokens.css reserves for decoration: 2.8:1 on the
+ * page, the one piece of text that failed a contrast check across the home,
+ * market and collection pages. `--ink-3` is the faintest ink that carries
+ * text (5:1), and the selected tab's count moves up one step to keep the gap.
  */
 .pt-count {
   font-size: var(--step--2);
   font-weight: 500;
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .pt-tab.is-on .pt-count {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .pt-tab:focus-visible {

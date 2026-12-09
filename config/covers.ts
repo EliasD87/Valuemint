@@ -158,13 +158,17 @@ export const COLLECTION_COVERS: Record<string, string[]> = {
     0.16-0.57 MB), squared with their own off-white ground so nobody loses a
     head. Local and plain, so the card plays them with no /api/still work, and
     under /art/wickborn, which is cached for a year (next.config.ts).
+
+    Animated WebP since 2026-12-09: the same 72 frames at the same timing,
+    quality 80, and 10-32% smaller. Cover 3 stays a GIF because its WebP came
+    out larger than the GIF.
   */
   "0x5dbd25366a60bbd07960535760cf6eef36128404": [
-    "/art/wickborn/cover-1.gif",
-    "/art/wickborn/cover-2.gif",
+    "/art/wickborn/cover-1.webp",
+    "/art/wickborn/cover-2.webp",
     "/art/wickborn/cover-3.gif",
-    "/art/wickborn/cover-4.gif",
-    "/art/wickborn/cover-5.gif",
+    "/art/wickborn/cover-4.webp",
+    "/art/wickborn/cover-5.webp",
   ],
 };
 
@@ -276,16 +280,25 @@ const BUNDLED_ARTWORK: Record<string, string> = {
   bafybeihqcahgiep6s2ech2imswhn2azwylilhq2cvuvuzquyhs5xccrvmu: "/boxes/sobox/superrare.webp",
 
   /*
-    Wickborn (2026-10-09) — the five minted GIFs themselves, byte for byte, from
-    our own CDN. Shown as the GIF from the first frame rather than a still that
-    later turns into an animation built by /api/still: the owner wanted these
-    always moving, and served once and cached for a year (next.config.ts).
+    Wickborn (2026-10-09) — the five minted animations, from our own CDN.
+    Shown moving from the first frame rather than as a still that later turns
+    into an animation built by /api/still: the owner wanted these always
+    moving, and served once and cached for a year (next.config.ts).
+
+    Lossless animated WebP since 2026-12-09, converted from the minted GIFs
+    (which were served here byte for byte until then): every pixel of every
+    frame checked identical, the same 72 frames, timing and loop, and 13-16%
+    smaller, 12.2 MB to 10.5 MB for the five. The GIFs still sit beside them in
+    /art/wickborn, unused.
+
+    MP4 would be ~87% smaller (The Dealer: 1.1 MB to 0.16 MB), but a video is
+    not an <img>, and six components draw these through one.
   */
-  QmXFQmpCF9UwhVx3QxP1E5xBD2Np3ktJEQfTwLvWm4GUh7: "/art/wickborn/the-dealer.gif",
-  QmTkyK6WUPSZUL2ejqFoKMzdAP93mqp2pybUXKJztMwAZM: "/art/wickborn/margin-call.gif",
-  QmQ4NbyjgsjPCU8fZeYiYLxws3rcj1tW9Hs55Qb44gXQZK: "/art/wickborn/jade-ledger.gif",
-  QmRDuLqGZUobVkNV2GBW1G7wWdYdVSAmsfvrqK74ikoMJE: "/art/wickborn/golden-cross.gif",
-  QmUFdDAYnxA9fE9G7B4hyPzEyY7VRHJrbhrREqnZaceCiM: "/art/wickborn/ghost-liquidity.gif",
+  QmXFQmpCF9UwhVx3QxP1E5xBD2Np3ktJEQfTwLvWm4GUh7: "/art/wickborn/the-dealer.webp",
+  QmTkyK6WUPSZUL2ejqFoKMzdAP93mqp2pybUXKJztMwAZM: "/art/wickborn/margin-call.webp",
+  QmQ4NbyjgsjPCU8fZeYiYLxws3rcj1tW9Hs55Qb44gXQZK: "/art/wickborn/jade-ledger.webp",
+  QmRDuLqGZUobVkNV2GBW1G7wWdYdVSAmsfvrqK74ikoMJE: "/art/wickborn/golden-cross.webp",
+  QmUFdDAYnxA9fE9G7B4hyPzEyY7VRHJrbhrREqnZaceCiM: "/art/wickborn/ghost-liquidity.webp",
 
   /*
     ValueChain Genesis (2026-10-28) — the four tier pictures every design now

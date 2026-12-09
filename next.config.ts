@@ -196,9 +196,16 @@ const nextConfig: NextConfig = {
        * re-asked for all three: 31,000 billed requests a week, more than any
        * page. The links in the page carry a content hash (`/icon.png?icon.0u7…`),
        * so a new icon is a new URL and a long cache cannot show an old one.
+       *
+       * favicon.ico joined on 2026-12-09 (app/favicon.ico, built from icon.svg).
+       * Crawlers, bookmarks and some browsers ask for /favicon.ico whatever the
+       * page links, and each of those requests used to download the 39 KB 404
+       * page. The page links it with a hash like the others
+       * (`/favicon.ico?favicon.1g-…ico`); a crawler asking for the bare path
+       * may keep an old one for up to the week, which is harmless.
        */
       {
-        source: "/:file(icon.png|icon.svg|apple-icon.png)",
+        source: "/:file(icon.png|icon.svg|apple-icon.png|favicon.ico)",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
       },
     ];

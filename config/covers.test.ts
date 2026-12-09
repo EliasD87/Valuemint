@@ -39,7 +39,7 @@ describe("bundledArtworkFor", () => {
     }
   });
 
-  it("serves Wickborn's five minted GIFs from our own files, by their Filebase address", () => {
+  it("serves Wickborn's five minted animations from our own files, by their Filebase address", () => {
     const designs: Record<string, string> = {
       QmXFQmpCF9UwhVx3QxP1E5xBD2Np3ktJEQfTwLvWm4GUh7: "the-dealer",
       QmTkyK6WUPSZUL2ejqFoKMzdAP93mqp2pybUXKJztMwAZM: "margin-call",
@@ -48,7 +48,7 @@ describe("bundledArtworkFor", () => {
       QmUFdDAYnxA9fE9G7B4hyPzEyY7VRHJrbhrREqnZaceCiM: "ghost-liquidity",
     };
     for (const [cid, slug] of Object.entries(designs)) {
-      const local = `/art/wickborn/${slug}.gif`;
+      const local = `/art/wickborn/${slug}.webp`;
       expect(bundledArtworkFor(`https://ipfs.filebase.io/ipfs/${cid}`)).toBe(local);
       expect(bundledArtworkFor(`ipfs://${cid}/`)).toBe(local);
       expect(existsSync(join(process.cwd(), "public", local))).toBe(true);
