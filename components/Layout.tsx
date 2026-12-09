@@ -369,6 +369,15 @@ export function Layout({ children }: { children: ReactNode }) {
                   {t("Marketplace contract")}
                 </a>
               </li>
+              {/* The legal pages (2026-12-09). In the footer's one row rather
+                  than a second line of small print: two more links fit, and a
+                  separate legal strip would be the busiest thing in it. */}
+              <li>
+                <Link href="/privacy">{t("Privacy")}</Link>
+              </li>
+              <li>
+                <Link href="/terms">{t("Terms")}</Link>
+              </li>
             </ul>
           </nav>
         </div>

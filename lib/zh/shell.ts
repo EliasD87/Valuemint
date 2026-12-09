@@ -23,6 +23,9 @@ export const ZH_SHELL: Record<string, string> = {
   Stats: "数据",
   "Getting started": "新手指南",
   "Marketplace contract": "市场合约",
+  /* The legal pages themselves stay in English; only the links are translated. */
+  Privacy: "隐私政策",
+  Terms: "使用条款",
   "Built on SoSoValue’s Layer 1.": "基于 SoSoValue 的 Layer 1 构建。",
   "ValueMint on X, @valuemintNFT": "ValueMint 的 X 账号 @valuemintNFT",
   "Gas settles in SOSO": "Gas 以 SOSO 结算",
