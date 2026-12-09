@@ -4,6 +4,7 @@ import { GUIDE_STEPS } from "@/config/guide";
 import { GuideArt } from "@/components/GuideArt";
 import { GuideHowTo, GuideNav, GuideText } from "@/components/GuideHowTo";
 import { deployment } from "@/config/contracts";
+import { pageMeta } from "@/lib/pageMeta";
 import "@/styles/guide.css";
 
 /**
@@ -27,14 +28,16 @@ import "@/styles/guide.css";
  * `GuideText` leaf (lib/i18n.tsx).
  */
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   /* Bare, because the root layout's template appends "· ValueMint" — spelling
-     it out here produced "Getting started — ValueMint · ValueMint". */
+     it out here produced "Getting started — ValueMint · ValueMint". Through
+     `pageMeta` so a shared link previews as the guide, not as the home page. */
   title: "Getting started",
   description:
     "How to get SOSO onto ValueChain from SoDEX, then buy, offer on and sell NFTs: the " +
     "network, SOSO and WSOSO, and the one-time approval before a first sale.",
-};
+  path: "/guide",
+});
 
 export default function GuidePage() {
   return (

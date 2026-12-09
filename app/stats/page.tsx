@@ -6,6 +6,14 @@ import { readNames } from "@/lib/exploreSummary";
 import { mintersOnValueMint, type Minters } from "@/lib/minters";
 import { siteUrl } from "@/lib/site";
 import { StatsView, type StatsSeed } from "./StatsView";
+import { pageMeta } from "@/lib/pageMeta";
+
+export const metadata = pageMeta({
+  title: "Stats",
+  description:
+    "ValueMint in figures: SOSO settled, pieces sold, listings, offers and the collections moving most, over the time range you choose.",
+  path: "/stats",
+});
 
 /**
  * The stats page, with its figures already in it.

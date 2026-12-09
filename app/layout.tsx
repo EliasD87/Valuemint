@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "./providers";
 import { Layout } from "@/components/Layout";
+import { SHARE_IMAGE, TITLE_TEMPLATE } from "@/lib/pageMeta";
 import "@/styles/global.css";
 
 /**
@@ -30,29 +31,18 @@ const sans = Geist({
   display: "swap",
 });
 
-/**
- * The link-preview card for every page that does not bring its own art.
- *
- * Without it a shared valuemint.store link showed a bare title on X. Named
- * here rather than as app/opengraph-image.jpg because a file-based image
- * outranks the metadata object, and the collection and token pages must keep
- * showing their own artwork. Pages that set `openGraph` replace this whole
- * block, so the per-page art still wins.
+/*
+ * The link-preview card is SHARE_IMAGE in lib/pageMeta.ts, shared with every
+ * page that sets its own title through `pageMeta`. Pages that set `openGraph`
+ * replace this whole block, so the per-page art still wins.
  */
-const SHARE_IMAGE = {
-  url: "/og.jpg",
-  width: 1200,
-  height: 630,
-  alt: "ValueMint, the NFT marketplace on ValueChain",
-};
-
 export const metadata: Metadata = {
   // Without this, any relative asset in a link preview stays relative and most
   // scrapers drop it.
   metadataBase: new URL("https://www.valuemint.store"),
   title: {
     default: "ValueMint — NFT Marketplace on ValueChain",
-    template: "%s · ValueMint",
+    template: TITLE_TEMPLATE,
   },
   description:
     "Create, mint, collect and trade NFTs on ValueChain — SoSoValue's Layer 1. Non-custodial, settling in seconds.",
