@@ -48,7 +48,7 @@ export function DrawBadge({ variant }: { variant: "card" | "chip" }) {
         <InfoIcon />
       </button>
       <span className="draw-tip" role="tooltip" id={id}>
-        <b>{t("Eligible for SoDEX’s next Treasure Box draw")}</b>
+        <b>{t("Eligible for SoDEX’s next Blind Box draw")}</b>
         <span>
           {t(
             "Minted after the {when} UTC snapshot, so it enters the live draw on {draw} while it stays unopened. A new snapshot is taken every Tuesday at 12:00 UTC.",

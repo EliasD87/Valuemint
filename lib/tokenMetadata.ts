@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/collectionName";
 /**
  * Turning a stranger's JSON into something safe to render.
  *
@@ -107,7 +108,7 @@ export function readTokenMetadata(raw: unknown): TokenMetadata | undefined {
    * read without guards in places, so they are always present after this - the
    * type stops being a lie about what came back.
    */
-  const name = typeof doc.name === "string" ? doc.name : "";
+  const name = typeof doc.name === "string" ? displayName(doc.name) : "";
   const description = typeof doc.description === "string" ? doc.description : "";
 
   /**

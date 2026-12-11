@@ -2,6 +2,7 @@ import "server-only";
 import { createPublicClient, erc721Abi, fallback, http } from "viem";
 import { RPC_HTTP, valuechain } from "@/config/chain";
 import { resolveMediaUrl } from "@/lib/format";
+import { displayName } from "@/lib/collectionName";
 import { metadataFetchAllowed } from "@/lib/media";
 import { servedFromMemory, tokenDocument } from "@/lib/tokenDocument";
 
@@ -145,10 +146,10 @@ export async function tokenShare(
     const meta = url === undefined ? undefined : await readJson(url);
 
     return {
-      name: typeof meta?.name === "string" ? meta.name : undefined,
+      name: typeof meta?.name === "string" ? displayName(meta.name) : undefined,
       description: typeof meta?.description === "string" ? meta.description : undefined,
       image: resolveMediaUrl(typeof meta?.image === "string" ? meta.image : undefined),
-      collectionName: typeof collectionName === "string" ? collectionName : undefined,
+      collectionName: typeof collectionName === "string" ? displayName(collectionName) : undefined,
     };
   } catch {
     // An address that is not an ERC-721, a token that does not exist, an
@@ -204,7 +205,7 @@ export async function collectionShare(
     }
 
     return {
-      name: typeof name === "string" ? name : undefined,
+      name: typeof name === "string" ? displayName(name) : undefined,
       symbol: typeof symbol === "string" ? symbol : undefined,
       minted: typeof supply === "bigint" ? Number(supply) : undefined,
       image,

@@ -3,6 +3,7 @@
 import { useReadContracts } from "wagmi";
 import { erc721Abi } from "viem";
 import { ERC721_INTERFACE_ID, enumerableAbi, erc165Abi } from "@/config/erc721";
+import { displayName } from "@/lib/collectionName";
 
 /**
  * Everything a collection page needs before it can ask for anything else.
@@ -45,7 +46,7 @@ export function useCollectionBasics(collection: `0x${string}` | undefined) {
 
   return {
     isErc721: data?.[0]?.status === "success" ? (data[0].result as boolean) : undefined,
-    name: data?.[1]?.status === "success" ? (data[1].result as string) : undefined,
+    name: data?.[1]?.status === "success" ? displayName(data[1].result as string) : undefined,
     symbol: data?.[2]?.status === "success" ? (data[2].result as string) : undefined,
     /**
      * `totalSupply` belongs to the Enumerable extension, which is optional, so

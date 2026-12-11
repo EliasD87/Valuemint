@@ -6,6 +6,7 @@ import { erc721Abi } from "viem";
 import { ERC721_INTERFACE_ID, erc165Abi } from "@/config/erc721";
 import { deployment } from "@/config/contracts";
 import { isHidden } from "@/config/hidden";
+import { displayName } from "@/lib/collectionName";
 
 /**
  * Finds every NFT collection on ValueChain, not only the ones made here.
@@ -93,7 +94,7 @@ export function useDiscoveredCollections() {
           const address = (t.address_hash ?? t.address ?? "") as `0x${string}`;
           return {
             address,
-            name: t.name ?? "Untitled collection",
+            name: displayName(t.name ?? "Untitled collection"),
             symbol: t.symbol ?? "",
             totalSupply: t.total_supply,
             holders: Number(t.holders_count ?? t.holders ?? 0),
@@ -137,7 +138,7 @@ export function useCollectionProbe(address: string) {
     looksLikeAddress,
     checking: looksLikeAddress && checking,
     isErc721: isErc721 === true,
-    name: name as string | undefined,
+    name: displayName(name as string | undefined),
     symbol: symbol as string | undefined,
     address: target,
   };

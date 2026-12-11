@@ -1,3 +1,4 @@
+import { formerNames } from "@/lib/collectionName";
 import { PINNED_COLLECTIONS } from "@/config/featured";
 import { coverFor } from "@/config/covers";
 import { stillUrl } from "@/lib/media";
@@ -43,6 +44,8 @@ function score(c: Collection, query: string): number | undefined {
   if (name.startsWith(q)) return 1;
   if (name.includes(q)) return 2;
   if (symbol.startsWith(q)) return 3;
+  // A renamed collection is still found by its old name (lib/collectionName.ts).
+  if (formerNames(c.name).some((f) => squash(f).includes(q))) return 4;
   return undefined;
 }
 

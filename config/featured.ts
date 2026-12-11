@@ -152,8 +152,8 @@ export const FEATURED: FeaturedPiece[] = [
       wrong one, so this moved with them rather than being left behind.
     */
     collection: "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750",
-    collectionName: "SoDEX Treasure Box",
-    name: "SoDEX Treasure Box",
+    collectionName: "SoDEX Blind Box",
+    name: "SoDEX Blind Box",
     image:
       "/featured/sodex-treasure-box-sodex-treasure-box.webp",
     brand: "sodex",

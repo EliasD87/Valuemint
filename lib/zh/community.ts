@@ -224,7 +224,7 @@ export const ZH_COMMUNITY: Record<string, string> = {
   /* DrawBadge (Treasure Box) */
   "Counts for the next draw": "计入下一次抽奖",
   "Next draw": "下一次抽奖",
-  "Eligible for SoDEX’s next Treasure Box draw": "可参加 SoDEX 下一次 Treasure Box 抽奖",
+  "Eligible for SoDEX’s next Blind Box draw": "可参加 SoDEX 下一次盲盒抽奖",
   "Minted after the {when} UTC snapshot, so it enters the live draw on {draw} while it stays unopened. A new snapshot is taken every Tuesday at 12:00 UTC.":
     "在 {when} UTC 的快照之后铸造，只要保持未开盒，就会参加 {draw} 的实时抽奖。每周二 12:00 UTC 进行新的快照。",
   latest: "最近一次",

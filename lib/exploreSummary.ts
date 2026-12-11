@@ -5,6 +5,7 @@ import { floorChange } from "@/lib/floorChange";
 import { indexConfigured, select, selectAll } from "@/lib/supabase";
 import { CURSOR, indexClient } from "@/lib/indexSync";
 import { isHidden } from "@/config/hidden";
+import { displayName } from "@/lib/collectionName";
 import { KNOWN_COLLECTIONS } from "@/config/known";
 import { ValueChainCollectionFactoryAbi, deployment, legacyFactories } from "@/config/contracts";
 import { SECONDS_PER_BLOCK } from "@/config/chain";
@@ -187,7 +188,7 @@ export async function readNames(addresses: readonly string[]): Promise<Map<strin
     const name = answers[i * 2];
     const symbol = answers[i * 2 + 1];
     out.set(address, {
-      ...(name?.status === "success" ? { name: name.result as string } : {}),
+      ...(name?.status === "success" ? { name: displayName(name.result as string) } : {}),
       ...(symbol?.status === "success" ? { symbol: symbol.result as string } : {}),
     });
   });

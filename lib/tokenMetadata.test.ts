@@ -180,7 +180,7 @@ describe("fetchTokenMetadata — a status is a hint, not the decision", () => {
     const doc = (await withFetch(respond(501, body), () =>
       fetchTokenMetadata("https://example.test/sobox/0"),
     )) as TokenMetadata | undefined;
-    expect(doc?.name).toBe("SoDEXTreasureBox");
+    expect(doc?.name).toBe("SoDEX Blind Box");
     expect(traitOf(doc, "Level")).toBe("Common");
     expect(doc?.image).toContain("ipfs://");
   });
@@ -189,7 +189,7 @@ describe("fetchTokenMetadata — a status is a hint, not the decision", () => {
     const doc = (await withFetch(respond(200, body), () =>
       fetchTokenMetadata("https://example.test/sobox/0"),
     )) as TokenMetadata | undefined;
-    expect(doc?.name).toBe("SoDEXTreasureBox");
+    expect(doc?.name).toBe("SoDEX Blind Box");
   });
 
   /** A 404's JSON error page must not become a token. */

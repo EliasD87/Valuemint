@@ -104,7 +104,7 @@ export const KNOWN_COLLECTIONS: KnownCollection[] = [
   },
   {
     address: "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750",
-    name: "SoDEX Treasure Box",
+    name: "SoDEX Blind Box",
     symbol: "SOBOX",
     reason:
       "The real treasure boxes, shipped at last — the contract the line above " +

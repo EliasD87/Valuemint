@@ -10,6 +10,7 @@ import { ValueChainCollectionAbi, deployment } from "@/config/contracts";
 import { SEAPORT } from "@/config/seaport";
 import { useTokenMetadata, trait } from "@/hooks/useCollection";
 import { tierClass, tierOf } from "@/lib/tokenMetadata";
+import { displayName } from "@/lib/collectionName";
 import { useTokenStandard } from "@/hooks/useTokenStandard";
 import { MultiTokenView } from "./MultiTokenView";
 import { useSeaportFill, useSeaportTrade } from "@/hooks/useSeaportTrade";
@@ -445,7 +446,7 @@ export function TokenView({
   const gone = ownerError != null && /revert/i.test(ownerError.message);
 
   const collectionLabel =
-    typeof collectionName === "string" && collectionName !== "" ? collectionName : "Collection";
+    typeof collectionName === "string" && collectionName !== "" ? displayName(collectionName) : "Collection";
   /** The fallback label is ours to translate; a collection's own name never is. */
   const collectionShown = collectionLabel === "Collection" ? t("Collection") : collectionLabel;
   const avatar = avatarFor(collection);
