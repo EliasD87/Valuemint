@@ -122,8 +122,13 @@ export const COLLECTION_HEROES: Record<string, HeroArt> = {
     1168 CSS pixels, and checked against the real crop (cover into 1168x240)
     all three boxes survive with the concrete above and below taken off.
   */
+  /*
+    Replaced 2026-12-11 when SoDEX upgraded the box artwork: the four new
+    boxes (sodex.com/blind-box) in a row on a light studio gradient, 1600x600,
+    composed so all four sit inside the band's desktop crop.
+  */
   "0x371c4f7f68be3e558b89cc1f0fb113851c76e750": {
-    background: "/heroes/treasurebox.webp",
+    background: "/heroes/treasurebox-v2.webp",
   },
 
   /*

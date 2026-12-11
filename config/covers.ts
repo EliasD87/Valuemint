@@ -79,18 +79,18 @@ export const COLLECTION_COVERS: Record<string, string[]> = {
     discover a picture from the chain. Without this entry its cards are blank.
   */
   "0x371c4f7f68be3e558b89cc1f0fb113851c76e750": [
-    "/covers/371c4f7f-1.webp",
-    "/covers/371c4f7f-2.webp",
-    "/covers/371c4f7f-3.webp",
-    "/covers/371c4f7f-4.webp",
+    "/boxes/sobox/common-v2.webp",
+    "/boxes/sobox/uncommon-v2.webp",
+    "/boxes/sobox/rare-v2.webp",
+    "/boxes/sobox/superrare-v2.webp",
   ],
 
   // SoDEX Treasure Box — four tiers, four pictures, 5,000-odd tokens.
   "0x761c3dd0f7a9282e9c5d108394ec7f3ab524a213": [
-    "/covers/761c3dd0-1.webp",
-    "/covers/761c3dd0-2.webp",
-    "/covers/761c3dd0-3.webp",
-    "/covers/761c3dd0-4.webp",
+    "/boxes/sobox/common-v2.webp",
+    "/boxes/sobox/uncommon-v2.webp",
+    "/boxes/sobox/rare-v2.webp",
+    "/boxes/sobox/superrare-v2.webp",
   ],
 
   // ValueChain Genesis — the graffiti helmets (2026-10-28), Legendary first so
@@ -270,14 +270,19 @@ const BUNDLED_ARTWORK: Record<string, string> = {
    */
   bafybeiexxwgg46ucafzx4fpesmobil45cwrspb34pefegnpzz5qux762p4: "/boxes/cybereator.webp",
 
+  /*
+    Treasure Box. SoDEX upgraded the artwork on 2026-12-11 (sodex.com/blind-box)
+    while the tokens still name the old CIDs, so the -v2 files are the new
+    boxes from that page, 640px re-encoded to 512px WebP with transparency.
+  */
   /** Treasure Box, Common — sobox/0. */
-  bafybeibltyk5zokqdookfnccsfcoebl3qzp4gkx45bhtgrllm2t23kp67u: "/boxes/sobox/common.webp",
+  bafybeibltyk5zokqdookfnccsfcoebl3qzp4gkx45bhtgrllm2t23kp67u: "/boxes/sobox/common-v2.webp",
   /** Uncommon — sobox/1. */
-  bafybeif3cbqz2l5amcqk7yw4irrw2sjx6pwioxpcgu2cnjsaadadocvefa: "/boxes/sobox/uncommon.webp",
+  bafybeif3cbqz2l5amcqk7yw4irrw2sjx6pwioxpcgu2cnjsaadadocvefa: "/boxes/sobox/uncommon-v2.webp",
   /** Rare — sobox/2. */
-  bafybeih7427beihagqyxfnxwugn6p7gyxiekstpaps4qcsjaeumbuosc2u: "/boxes/sobox/rare.webp",
+  bafybeih7427beihagqyxfnxwugn6p7gyxiekstpaps4qcsjaeumbuosc2u: "/boxes/sobox/rare-v2.webp",
   /** SuperRare — sobox/3. */
-  bafybeihqcahgiep6s2ech2imswhn2azwylilhq2cvuvuzquyhs5xccrvmu: "/boxes/sobox/superrare.webp",
+  bafybeihqcahgiep6s2ech2imswhn2azwylilhq2cvuvuzquyhs5xccrvmu: "/boxes/sobox/superrare-v2.webp",
 
   /*
     Wickborn (2026-10-09) — the five minted animations, from our own CDN.
@@ -321,10 +326,10 @@ const BUNDLED_ARTWORK: Record<string, string> = {
  * waiting ~1.5 s for SoDEX's host to serve a document that only repeats it.
  */
 const BUNDLED_BY_URI: Record<string, string> = {
-  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/0": "/boxes/sobox/common.webp",
-  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/1": "/boxes/sobox/uncommon.webp",
-  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/2": "/boxes/sobox/rare.webp",
-  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/3": "/boxes/sobox/superrare.webp",
+  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/0": "/boxes/sobox/common-v2.webp",
+  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/1": "/boxes/sobox/uncommon-v2.webp",
+  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/2": "/boxes/sobox/rare-v2.webp",
+  "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/3": "/boxes/sobox/superrare-v2.webp",
 };
 
 /**

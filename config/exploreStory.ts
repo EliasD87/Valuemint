@@ -19,14 +19,14 @@ export interface CascadeCard {
 export const CASCADE: CascadeCard[] = [
   { image: "/covers/aab0dc8f-v2-halo.webp", collection: "0xaab0dc8f2835ed903b35d2f52ff17c4bc92bec19", name: "The Trenches" },
   { image: "/featured/hypno-plush-violet-pulse.webp", collection: "0x01c28095bfffc9973da4c4e8a34e9d5b6649c988", name: "Hypno Plush" },
-  { image: "/boxes/rare.webp", collection: "0x371c4f7f68be3e558b89cc1f0fb113851c76e750", name: "SoDEX Treasure Box" },
+  { image: "/boxes/sobox/rare-v2.webp", collection: "0x371c4f7f68be3e558b89cc1f0fb113851c76e750", name: "SoDEX Treasure Box" },
   { image: "/featured/valuechain-genesis-obsidian.webp", collection: "0x5fadc59297e86acea20bff519aea0f9651cdc90b", name: "ValueChain Genesis" },
   { image: "/boxes/cybereator.webp", collection: "0xcd30d4bcaa99e556b70a2c4bdfc4050d26e48d30", name: "Cybereator" },
 ];
 
 /** The four pieces fanned out on the bento's portfolio card. */
 export const WALLET_ART: string[] = [
-  "/covers/371c4f7f-1.webp",
+  "/boxes/sobox/common-v2.webp",
   "/covers/5fadc592-1.webp",
   "/covers/01c28095-1.webp",
   "/covers/fe7b74f5-1.webp",
@@ -34,8 +34,8 @@ export const WALLET_ART: string[] = [
 
 /** The four box levels, on the bento's bulk-buy and listing cards. */
 export const BAND_ART: string[] = [
-  "/boxes/sobox/common.webp",
-  "/boxes/sobox/uncommon.webp",
-  "/boxes/sobox/rare.webp",
-  "/boxes/sobox/superrare.webp",
+  "/boxes/sobox/common-v2.webp",
+  "/boxes/sobox/uncommon-v2.webp",
+  "/boxes/sobox/rare-v2.webp",
+  "/boxes/sobox/superrare-v2.webp",
 ];

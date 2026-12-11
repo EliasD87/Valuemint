@@ -135,7 +135,7 @@ export const HERO_DECK: HeroCard[] = [
   {
     name: "SuperRare box",
     address: TREASURE_BOX,
-    image: "/boxes/superrare.webp",
+    image: "/boxes/sobox/superrare-v2.webp",
     caption: "SoDEX Treasure Box",
   },
   {
