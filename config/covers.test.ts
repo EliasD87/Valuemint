@@ -13,7 +13,7 @@ describe("bundledArtworkFor", () => {
       `https://gateway.pinata.cloud/ipfs/${COMMON}`,
       `https://ipfs.io/ipfs/${COMMON}/`,
     ]) {
-      expect(bundledArtworkFor(spelling)).toBe("/boxes/sobox/common-v2.webp");
+      expect(bundledArtworkFor(spelling)).toBe("/boxes/sobox/common-v3.webp");
     }
   });
 
@@ -27,7 +27,7 @@ describe("bundledArtworkFor", () => {
 
   it("answers from the box's metadata URI before its document arrives", () => {
     const uri = "https://mainnet-gw.sodex.dev/api/v1/nft/token/sobox/3";
-    expect(bundledArtworkFor(undefined, uri)).toBe("/boxes/sobox/superrare-v2.webp");
+    expect(bundledArtworkFor(undefined, uri)).toBe("/boxes/sobox/superrare-v3.webp");
     // Once the document is in, its image decides, not the URI.
     expect(bundledArtworkFor("https://gateway.pinata.cloud/ipfs/bafybeisomethingelse", uri)).toBeUndefined();
     expect(bundledArtworkFor(undefined, "https://mainnet-gw.sodex.dev/api/v1/nft/token/cybr/7")).toBeUndefined();
@@ -35,7 +35,7 @@ describe("bundledArtworkFor", () => {
 
   it("only points at files that ship with the site", () => {
     for (const level of ["common", "uncommon", "rare", "superrare"]) {
-      expect(existsSync(join(process.cwd(), "public/boxes/sobox", `${level}-v2.webp`))).toBe(true);
+      expect(existsSync(join(process.cwd(), "public/boxes/sobox", `${level}-v3.webp`))).toBe(true);
     }
   });
 
