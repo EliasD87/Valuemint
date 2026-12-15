@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { numberToHex, type Hex, type PublicClient } from "viem";
 import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
 
@@ -26,6 +27,12 @@ const FROM_BLOCK = 16_730_000n;
 /** Under the node's measured ~29,800-block cap per request. */
 const CHUNK = 20_000n;
 
+/** Chunk requests in flight at once. */
+const PARALLEL = 6;
+
+/** History is kept in marks this far apart (~2-3 days of blocks); only blocks after the last mark are read per call. */
+const SETTLE_STEP = 200_000n;
+
 interface RawLog {
   topics: Hex[];
   data: Hex;
@@ -43,6 +50,54 @@ export function decodeOpened(log: RawLog): Opening | undefined {
   return { id: BigInt(topic), index: Number(index) };
 }
 
+/** Openings in [from, to], read in node-sized chunks, a few at a time. */
+async function scan(client: PublicClient, from: bigint, to: bigint): Promise<Opening[]> {
+  const ranges: Array<[bigint, bigint]> = [];
+  for (let f = from; f <= to; f += CHUNK) ranges.push([f, f + CHUNK - 1n > to ? to : f + CHUNK - 1n]);
+  const out: Opening[] = [];
+  for (let i = 0; i < ranges.length; i += PARALLEL) {
+    const batch = await Promise.all(
+      ranges.slice(i, i + PARALLEL).map(
+        ([f, t]) =>
+          client.request({
+            method: "eth_getLogs",
+            params: [
+              {
+                address: CYBEREATOR_OPENER as Hex,
+                fromBlock: numberToHex(f),
+                toBlock: numberToHex(t),
+                topics: [CYBEREATOR_TOPICS.opened],
+              },
+            ],
+          } as never) as Promise<RawLog[]>,
+      ),
+    );
+    for (const logs of batch) {
+      for (const log of logs) {
+        const o = decodeOpened(log);
+        if (o !== undefined) out.push(o);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Openings before `settled`, kept in the server cache that outlives deploys.
+ *
+ * Reading every block since 10 November one chunk at a time took 18 s by
+ * 2026-12-15 (74 requests), and grew every day; a cold server paid it on each
+ * cache miss, so the Cybereator page showed no cards for 18 s. Blocks behind a
+ * settled mark never change, so they are read once per mark and kept.
+ */
+function settledOpenings(client: PublicClient, settled: bigint): Promise<Array<[string, number]>> {
+  return unstable_cache(
+    async () => (await scan(client, FROM_BLOCK, settled - 1n)).map((o): [string, number] => [o.id.toString(), o.index]),
+    ["cybereator-openings", settled.toString()],
+    { revalidate: false },
+  )();
+}
+
 /**
  * All openings up to `toBlock`. Pass a block a few behind the head: the node
  * refuses a range that ends on a block it has not finished (-32014).
@@ -51,24 +106,16 @@ export function readOpenings(client: PublicClient, toBlock: bigint): Promise<Ope
   pending ??= (async () => {
     try {
       const openings = new Map(known.openings);
-      for (let from = known.to + 1n; from <= toBlock; from += CHUNK) {
-        const to = from + CHUNK - 1n > toBlock ? toBlock : from + CHUNK - 1n;
-        const logs = (await client.request({
-          method: "eth_getLogs",
-          params: [
-            {
-              address: CYBEREATOR_OPENER as Hex,
-              fromBlock: numberToHex(from),
-              toBlock: numberToHex(to),
-              topics: [CYBEREATOR_TOPICS.opened],
-            },
-          ],
-        } as never)) as RawLog[];
-        for (const log of logs) {
-          const o = decodeOpened(log);
-          if (o !== undefined) openings.set(o.id.toString(), o);
+      let from = known.to + 1n;
+      /* A cold server starts from the kept history, not from 10 November. */
+      if (known.openings.size === 0) {
+        const settled = (toBlock / SETTLE_STEP) * SETTLE_STEP;
+        if (settled > FROM_BLOCK) {
+          for (const [id, index] of await settledOpenings(client, settled)) openings.set(id, { id: BigInt(id), index });
+          from = settled;
         }
       }
+      if (from <= toBlock) for (const o of await scan(client, from, toBlock)) openings.set(o.id.toString(), o);
       if (toBlock > known.to) known = { to: toBlock, openings };
       return [...known.openings.values()];
     } finally {

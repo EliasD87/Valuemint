@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { numberToHex, type Hex } from "viem";
 import { indexClient } from "@/lib/indexSync";
-import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
+import { readOpenings } from "@/lib/cybereatorOpenings";
 
 /**
  * Which Cybereators have been opened, for the Opened / Sealed filter.
@@ -10,8 +9,7 @@ import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
  *
  * The chain already says so: every opening emits `Opened(tokenId, …)` on the
  * opener contract, so the list is those logs and nothing else — no metadata
- * read per token, no guessing from a page of cards. The contract went live on
- * 10 November 2026, so the whole history is a few log requests.
+ * read per token, no guessing from a page of cards.
  *
  * "Opened" here means the opening was committed on chain. The piece's art can
  * still be Rendering for up to a minute after; the card shows whatever its
@@ -21,38 +19,22 @@ import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Before the opener's first log (block 16,733,828, 2026-11-10); nothing earlier can exist. */
-const FROM_BLOCK = 16_730_000n;
-
-/** Under the node's measured ~29,800-block cap per request. */
-const CHUNK = 20_000n;
-
-interface RawLog {
-  topics: Hex[];
-}
+/** The node refuses a range ending on a block it has not finished (-32014). */
+const BEHIND = 3n;
 
 export async function GET(): Promise<NextResponse> {
   try {
     const client = indexClient();
     const head = await client.getBlockNumber();
-    const ids = new Set<string>();
-    for (let from = FROM_BLOCK; from <= head; from += CHUNK) {
-      const to = from + CHUNK - 1n > head ? head : from + CHUNK - 1n;
-      const logs = (await client.request({
-        method: "eth_getLogs",
-        params: [
-          {
-            address: CYBEREATOR_OPENER as Hex,
-            fromBlock: numberToHex(from),
-            toBlock: numberToHex(to),
-            topics: [CYBEREATOR_TOPICS.opened],
-          },
-        ],
-      } as never)) as RawLog[];
-      for (const log of logs) if (log.topics[1] !== undefined) ids.add(BigInt(log.topics[1]).toString());
-    }
+    const to = head - BEHIND;
+    /*
+      The same reader as the trait sets (lib/cybereatorOpenings.ts): history
+      kept across deploys, only recent blocks read. This route used to walk
+      every block since 10 November one request at a time, 18 s by 2026-12-15.
+    */
+    const ids = (await readOpenings(client as never, to)).map((o) => o.id.toString());
     return NextResponse.json(
-      { ids: [...ids], scannedTo: head.toString() },
+      { ids, scannedTo: to.toString() },
       { headers: { "cache-control": "public, s-maxage=20, stale-while-revalidate=60" } },
     );
   } catch (err) {
