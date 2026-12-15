@@ -24,6 +24,8 @@ export const CREATORS: readonly string[] = [
   "0xa20e2797ef529911cf8a2b6432efe3dbc897fb3d", // approved 2026-11-27
   "0x4792aab453e8ae7ac7be9cad4b48204986c475b3", // approved 2026-11-27
   "0x0879a87d6d1ea21c902946f2daf80a7fad77bc84", // the owner's own wallet (made Wickborn)
+  "0x0c3649af4c5a258a7a3f7107a563e342fcff3179", // @jeyhonn, "Polyester", applied 2026-12-11, approved 2026-12-15
+  "0xda70d3a52d30560fd344980638ae2bc856612602", // @anilcsun, "Echoes of Achaemenid", applied 2026-12-11, approved 2026-12-15
 ];
 
 /**
