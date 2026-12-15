@@ -370,3 +370,22 @@ create table if not exists creator_applications (
 
 alter table creator_applications enable row level security;
 revoke all on creator_applications from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Cybereator openings
+-- ---------------------------------------------------------------------------
+
+-- Every Cybereator opened, from the opener contract's `Opened` logs, kept
+-- current by the 30-second sync (lib/cybereatorIndex.ts) with its own row in
+-- index_cursor ('cybereator-opened'). The site reads this instead of the
+-- chain's history (2026-12-15: the chain read took 18 s). A cache of chain
+-- state like the order book: safe to truncate together with its cursor row,
+-- and the next runs refill it.
+create table if not exists cybereator_openings (
+  token_id    text primary key,
+  open_index  integer     not null,
+  updated_at  timestamptz not null default now()
+);
+
+alter table cybereator_openings enable row level security;
+revoke all on cybereator_openings from anon, authenticated;

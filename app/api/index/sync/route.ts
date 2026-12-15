@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { indexConfigured } from "@/lib/supabase";
-import { syncSeaport, type SyncResult } from "@/lib/indexSync";
+import { indexClient, syncSeaport, type SyncResult } from "@/lib/indexSync";
+import { syncCybereatorOpenings } from "@/lib/cybereatorIndex";
 
 /**
  * Advance the index.
@@ -100,8 +101,27 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  /*
+    Cybereator openings (lib/cybereatorIndex.ts), after the order book and in
+    what is left of the budget. Its own try: a failure here, such as the table
+    not created yet, must never fail the order-book sync above.
+  */
+  let openings: { indexed: number; to: number; done: boolean } | { error: string } = { indexed: 0, to: 0, done: false };
+  try {
+    const client = indexClient();
+    for (;;) {
+      const r = await syncCybereatorOpenings(client);
+      openings = { indexed: ("indexed" in openings ? openings.indexed : 0) + r.openings, to: r.to, done: r.done };
+      if (r.done || Date.now() - started > BUDGET_MS) break;
+    }
+  } catch (err) {
+    console.error("[index] cybereator openings failed", err);
+    openings = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
+  }
+
   const last = passes[passes.length - 1];
   return NextResponse.json({
+    openings,
     ok: true,
     passes: passes.length,
     head: last?.head ?? 0,

@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { numberToHex, type Hex, type PublicClient } from "viem";
 import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
+import { indexConfigured, select, selectAll } from "@/lib/supabase";
 
 /**
  * Every Cybereator opening, read from the opener contract's `Opened` logs.
@@ -22,7 +23,11 @@ export interface Opening {
 }
 
 /** Before the opener's first log (block 16,733,828, 2026-11-10); nothing earlier can exist. */
-const FROM_BLOCK = 16_730_000n;
+export const FROM_BLOCK = 16_730_000n;
+
+/** The index's table and its row in `index_cursor` (supabase/schema.sql, lib/cybereatorIndex.ts). */
+export const OPENINGS_TABLE = "cybereator_openings";
+export const OPENINGS_CURSOR = "cybereator-opened";
 
 /** Under the node's measured ~29,800-block cap per request. */
 const CHUNK = 20_000n;
@@ -51,7 +56,7 @@ export function decodeOpened(log: RawLog): Opening | undefined {
 }
 
 /** Openings in [from, to], read in node-sized chunks, a few at a time. */
-async function scan(client: PublicClient, from: bigint, to: bigint): Promise<Opening[]> {
+export async function scan(client: PublicClient, from: bigint, to: bigint): Promise<Opening[]> {
   const ranges: Array<[bigint, bigint]> = [];
   for (let f = from; f <= to; f += CHUNK) ranges.push([f, f + CHUNK - 1n > to ? to : f + CHUNK - 1n]);
   const out: Opening[] = [];
@@ -99,6 +104,29 @@ function settledOpenings(client: PublicClient, settled: bigint): Promise<Array<[
 }
 
 /**
+ * Openings as the index holds them, and the last block it has read.
+ *
+ * The 30-second index job (lib/cybereatorIndex.ts) keeps the table current, so
+ * a cold server answers with one database read and the few blocks since,
+ * instead of reading the chain since 10 November (owner, 2026-12-15: "we can
+ * not have them read onchain data for that long"). Undefined when the index
+ * is not configured, not created yet or not filled yet; the caller then reads
+ * the chain as before.
+ */
+async function indexedOpenings(): Promise<{ to: bigint; openings: Opening[] } | undefined> {
+  if (!indexConfigured()) return undefined;
+  try {
+    const [cursor] = await select<{ last_block: number }>(`index_cursor?name=eq.${OPENINGS_CURSOR}&select=last_block&limit=1`);
+    if (cursor === undefined) return undefined;
+    const rows = await selectAll<{ token_id: string; open_index: number }>(`${OPENINGS_TABLE}?select=token_id,open_index&order=open_index.asc`);
+    return { to: BigInt(cursor.last_block), openings: rows.map((r) => ({ id: BigInt(r.token_id), index: r.open_index })) };
+  } catch (err) {
+    console.error("[cybereator] index read failed, reading the chain", err);
+    return undefined;
+  }
+}
+
+/**
  * All openings up to `toBlock`. Pass a block a few behind the head: the node
  * refuses a range that ends on a block it has not finished (-32014).
  */
@@ -107,8 +135,12 @@ export function readOpenings(client: PublicClient, toBlock: bigint): Promise<Ope
     try {
       const openings = new Map(known.openings);
       let from = known.to + 1n;
-      /* A cold server starts from the kept history, not from 10 November. */
-      if (known.openings.size === 0) {
+      /* A cold server starts from the index, or failing that the kept history, never from 10 November. */
+      const indexed = known.openings.size === 0 ? await indexedOpenings() : undefined;
+      if (indexed !== undefined && indexed.to >= FROM_BLOCK) {
+        for (const o of indexed.openings) openings.set(o.id.toString(), o);
+        from = indexed.to + 1n;
+      } else if (known.openings.size === 0) {
         const settled = (toBlock / SETTLE_STEP) * SETTLE_STEP;
         if (settled > FROM_BLOCK) {
           for (const [id, index] of await settledOpenings(client, settled)) openings.set(id, { id: BigInt(id), index });
