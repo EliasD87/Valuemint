@@ -438,3 +438,28 @@ $$;
 
 revoke all on function upsert_token_owners(jsonb) from public, anon, authenticated;
 grant execute on function upsert_token_owners(jsonb) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Mints
+-- ---------------------------------------------------------------------------
+
+-- Every mint on ValueMint's own collections (factory collections and the ones
+-- named in config/known.ts, minus Blind Box and Cybereator, which mint on
+-- SoDEX), kept by the 30-second sync (lib/mintsIndex.ts), one cursor per
+-- collection ('mints:<address>'). /api/stats/minters reads it instead of
+-- walking every collection's history, which stopped finishing on 2026-12-16.
+-- A mint never changes, so plain upserts are safe. A cache of chain state:
+-- safe to truncate with its cursor rows, the next runs refill it.
+create table if not exists mints (
+  collection  text        not null,
+  token_id    text        not null,
+  minter      text        not null,
+  block       bigint      not null,
+  updated_at  timestamptz not null default now(),
+  primary key (collection, token_id)
+);
+
+create index if not exists mints_collection on mints (collection);
+
+alter table mints enable row level security;
+revoke all on mints from anon, authenticated;

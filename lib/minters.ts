@@ -50,7 +50,7 @@ const NOT_MINTED_HERE = new Set([
 ]);
 
 /** The collections minted on ValueMint, with a creation time where the factory knows it. */
-async function mintedHere(): Promise<Array<{ address: Address; createdAt?: number }>> {
+export async function mintedHere(): Promise<Array<{ address: Address; createdAt?: number }>> {
   const out = new Map<string, { address: Address; createdAt?: number }>();
   for (const factory of [deployment.factory, ...legacyFactories] as Address[]) {
     try {
@@ -84,7 +84,7 @@ const firstBlocks = new Map<string, bigint>();
  * to a block with a day's margin; otherwise the explorer's creation
  * transaction; otherwise the floor. Early is only slower — late would miss mints.
  */
-async function firstBlockOf(c: { address: Address; createdAt?: number }, head: bigint): Promise<bigint> {
+export async function firstBlockOf(c: { address: Address; createdAt?: number }, head: bigint): Promise<bigint> {
   const key = c.address.toLowerCase();
   const known = firstBlocks.get(key);
   if (known !== undefined) return known;

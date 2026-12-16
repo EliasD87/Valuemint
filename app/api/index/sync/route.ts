@@ -4,6 +4,7 @@ import { indexConfigured } from "@/lib/supabase";
 import { indexClient, syncSeaport, type SyncResult } from "@/lib/indexSync";
 import { syncCybereatorOpenings } from "@/lib/cybereatorIndex";
 import { syncTokenOwners } from "@/lib/ownershipIndex";
+import { syncMints } from "@/lib/mintsIndex";
 
 /**
  * Advance the index.
@@ -136,10 +137,24 @@ export async function POST(request: Request): Promise<NextResponse> {
     owners = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
   }
 
+  /*
+    Mints on ValueMint's own collections (lib/mintsIndex.ts), for the stats
+    page. After the owners, until 38 s in; a step is a few seconds.
+  */
+  let mints: { mints: number; behind: number; done: boolean } | { error: string } = { mints: 0, behind: 0, done: false };
+  try {
+    const r = await syncMints(indexClient(), started + 38_000);
+    mints = { mints: r.mints, behind: r.behind, done: r.done };
+  } catch (err) {
+    console.error("[index] mints failed", err);
+    mints = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
+  }
+
   const last = passes[passes.length - 1];
   return NextResponse.json({
     openings,
     owners,
+    mints,
     ok: true,
     passes: passes.length,
     head: last?.head ?? 0,
