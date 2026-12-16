@@ -64,7 +64,7 @@ export function PortfolioView({
   extra?: ReactNode;
 }) {
   const tr = useT();
-  const { tokens, collections, unlistable, pending, expected, isDiscovering, isLoading } =
+  const { tokens, collections, unlistable, pending, expected, held, isDiscovering, isLoading } =
     useHoldings(address);
   const { data: balance } = useBalance({ address });
   const { offers: made } = useOrdersBy(address);
@@ -319,6 +319,7 @@ export function PortfolioView({
             onSelect={setSelected}
             discovering={isDiscovering}
             expected={expected}
+            held={held}
           />
         )}
       </div>

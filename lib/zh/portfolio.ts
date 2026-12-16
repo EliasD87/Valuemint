@@ -89,6 +89,7 @@ export const ZH_PORTFOLIO: Record<string, string> = {
   "All collections": "全部合集",
   "{count} piece": "{count} 件藏品",
   "{count} pieces": "{count} 件藏品",
+  "{count} pieces · {shown} shown": "{count} 件藏品 · 显示 {shown} 件",
   "{count} listed": "{count} 件已挂单",
   "Nothing comparable is listed": "没有可比较的挂单",
   "No floor": "无地板价",

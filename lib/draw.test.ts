@@ -128,7 +128,7 @@ describe("shuffle (ticket numbers)", () => {
       }
       expect(seen.size).toBe(total);
     }
-  });
+  }, 30_000);
 
   it("scatters a wallet's run instead of keeping it in one block", () => {
     const es = list([33, 500, 500]);

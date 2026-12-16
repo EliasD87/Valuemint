@@ -79,6 +79,7 @@ export function PortfolioHoldings({
   onSelect,
   discovering,
   expected,
+  held,
 }: {
   tokens: ChainToken[];
   viewer: `0x${string}` | undefined;
@@ -93,6 +94,8 @@ export function PortfolioHoldings({
   discovering: boolean;
   /** How many pieces the balances say there are. */
   expected: number;
+  /** The chain's count per collection (lower-cased), for one held past the loading ceiling. */
+  held?: Record<string, number>;
 }) {
   const tr = useT();
   const [status, setStatus] = useState<Status>("all");
@@ -334,7 +337,12 @@ export function PortfolioHoldings({
                     <VerifiedMark collection={g.address} size={12} />
                   </span>
                   <span className="pf-c-meta">
-                    {tr(g.items.length === 1 ? "{count} piece" : "{count} pieces", { count: formatCount(BigInt(g.items.length)) })}
+                    {(held?.[g.address.toLowerCase()] ?? 0) > g.items.length
+                      ? tr("{count} pieces · {shown} shown", {
+                          count: formatCount(BigInt(held![g.address.toLowerCase()]!)),
+                          shown: formatCount(BigInt(g.items.length)),
+                        })
+                      : tr(g.items.length === 1 ? "{count} piece" : "{count} pieces", { count: formatCount(BigInt(g.items.length)) })}
                     {g.listed > 0 ? <> &middot; {tr("{count} listed", { count: formatCount(BigInt(g.listed)) })}</> : null}
                   </span>
                   <span className="pf-c-value">

@@ -76,6 +76,9 @@ const TRANSFER = parseAbiItem(
  */
 const MAX_PER_COLLECTION = 2_000;
 
+/** The explorer backup's limit: 50 per page, so up to 3,000 pieces across every collection. */
+const EXPLORER_PAGES = 60;
+
 /**
  * The block a collection was deployed at, so the walk starts where the tokens
  * could first exist rather than at an arbitrary floor.
@@ -156,36 +159,37 @@ export function useOwnedTokens(
         The Blind Box and Cybereator from the index (config/ownershipIndex.ts),
         one request, plus the few blocks since it last ran, so a piece received
         seconds ago still shows. Their whole history read here took ~190
-        requests by 2026-12-16 and the portfolio looked stuck. If the index
-        cannot answer, they join the chain read below as before.
+        requests by 2026-12-16 and the portfolio looked stuck.
+
+        Asked twice before giving up: one slow answer under load is not a
+        reason to take a path that cannot finish (seen once in a 25-wallet
+        test, 2026-12-16).
       */
       const indexed = collections.filter((c) => ownershipIndexed(c));
-      let fromChain: readonly Address[] = collections;
-      let fromIndex: readonly Address[] = [];
-      if (indexed.length > 0) {
+      const fromChain: readonly Address[] = collections.filter((c) => !ownershipIndexed(c));
+      let indexAnswered = indexed.length === 0;
+      for (let attempt = 0; attempt < 2 && !indexAnswered; attempt++) {
         try {
           const res = await fetch(`/api/holdings?owner=${owner!}&collections=${indexed.join(",")}`, {
             signal: AbortSignal.timeout(10_000),
           });
-          if (res.ok) {
-            const body = (await res.json()) as { ids: Record<string, string[]>; indexedTo: string };
-            for (const [address, ids] of Object.entries(body.ids)) for (const id of ids) add(address, id);
-            const since = BigInt(body.indexedTo) + 1n;
-            if (since <= head) {
-              const recent = await client!.getLogs({
-                address: indexed,
-                event: TRANSFER,
-                args: { to: owner! },
-                fromBlock: since,
-                toBlock: head,
-              });
-              for (const log of recent) add(log.address, log.args.tokenId);
-            }
-            fromIndex = indexed;
-            fromChain = collections.filter((c) => !ownershipIndexed(c));
+          if (!res.ok) continue;
+          const body = (await res.json()) as { ids: Record<string, string[]>; indexedTo: string };
+          for (const [address, ids] of Object.entries(body.ids)) for (const id of ids) add(address, id);
+          const since = BigInt(body.indexedTo) + 1n;
+          if (since <= head) {
+            const recent = await client!.getLogs({
+              address: indexed,
+              event: TRANSFER,
+              args: { to: owner! },
+              fromBlock: since,
+              toBlock: head,
+            });
+            for (const log of recent) add(log.address, log.args.tokenId);
           }
+          indexAnswered = true;
         } catch {
-          // The index did not answer; read the chain for these too.
+          // Try once more, then the explorer below.
         }
       }
 
@@ -200,7 +204,39 @@ export function useOwnedTokens(
         for (const log of inbound) add(address, (log.args as { tokenId?: bigint }).tokenId);
       };
 
+      /**
+       * The explorer's list of what `owner` holds, kept to `addresses`.
+       *
+       * The backup for the indexed collections, in place of their whole
+       * history: since the node's range cap fell to 1,000 blocks (2026-12-16)
+       * that history is thousands of requests and never finishes in a page.
+       * The explorer pages 50 at a time across every collection, so it is
+       * bounded too, at `EXPLORER_PAGES`. Its answers are candidates like any
+       * other and are confirmed with `ownerOf` below.
+       */
+      const fromExplorer = async (addresses: readonly Address[]) => {
+        const want = new Set(addresses.map((a) => a.toLowerCase()));
+        let next = "";
+        for (let page = 0; page < EXPLORER_PAGES; page++) {
+          const res = await fetch(`${deployment.explorer}/api/v2/addresses/${owner!}/nft?type=ERC-721${next}`, {
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!res.ok) return;
+          const body = (await res.json()) as {
+            items?: Array<{ id?: string; token?: { address_hash?: string; address?: string } }>;
+            next_page_params?: Record<string, string | number> | null;
+          };
+          for (const item of body.items ?? []) {
+            const address = (item.token?.address_hash ?? item.token?.address ?? "").toLowerCase();
+            if (want.has(address) && item.id !== undefined) add(address, item.id);
+          }
+          if (!body.next_page_params) return;
+          next = `&${new URLSearchParams(Object.entries(body.next_page_params).map(([k, v]) => [k, String(v)])).toString()}`;
+        }
+      };
+
       await Promise.all(fromChain.map(readHistory));
+      if (!indexAnswered) await fromExplorer(indexed).catch(() => undefined);
 
       /**
        * The logs (or the index) propose; the chain disposes.
@@ -208,21 +244,42 @@ export function useOwnedTokens(
        * An arrival is not possession. Every id is checked against `ownerOf`, so
        * a token sold, burned or moved on since simply fails the check. A wrong
        * index row can therefore never show a piece the wallet does not own.
+       * A check that fails is asked once more before the piece is dropped, so a
+       * node's bad moment does not read as "not yours".
        */
+      const ownersOf = async (list: ReadonlyArray<{ addr: string; id: bigint }>) => {
+        const ask = async (part: ReadonlyArray<{ addr: string; id: bigint }>) => {
+          try {
+            return await client!.multicall({
+              contracts: part.map((f) => ({
+                address: f.addr as Address,
+                abi: erc721Abi,
+                functionName: "ownerOf" as const,
+                args: [f.id],
+              })),
+              allowFailure: true,
+            });
+          } catch {
+            return part.map(() => ({ status: "failure" as const, error: new Error("multicall failed") }));
+          }
+        };
+        const answers: Array<{ status: string; result?: unknown }> = await ask(list);
+        const failed = answers.flatMap((a, i) => (a.status === "success" ? [] : [i]));
+        if (failed.length > 0) {
+          const again = await ask(failed.map((i) => list[i]!));
+          failed.forEach((i, j) => {
+            answers[i] = again[j]!;
+          });
+        }
+        return answers;
+      };
+
       const confirm = async (): Promise<Record<string, bigint[]>> => {
         const flat = [...candidates.entries()].flatMap(([addr, ids]) =>
           [...ids].slice(0, MAX_PER_COLLECTION * 2).map((id) => ({ addr, id: BigInt(id) })),
         );
         if (flat.length === 0) return {};
-        const checked = await client!.multicall({
-          contracts: flat.map((f) => ({
-            address: f.addr as Address,
-            abi: erc721Abi,
-            functionName: "ownerOf" as const,
-            args: [f.id],
-          })),
-          allowFailure: true,
-        });
+        const checked = await ownersOf(flat);
         const out: Record<string, bigint[]> = {};
         checked.forEach((r, i) => {
           const f = flat[i];
@@ -240,13 +297,14 @@ export function useOwnedTokens(
       /*
         And it cannot miss one either (owner, 2026-12-16: "it can not make
         mistake"). The chain's own count, `balanceOf`, is compared with what
-        the index found; any collection short of it is read from its whole
-        history as before. The worst case is the old speed, never a missing
-        piece.
+        was found; any indexed collection short of it is filled from the
+        explorer and checked again. Not from the whole history: at the node's
+        1,000-block cap that read never finishes, and a page stuck on
+        "reading" is worse than one that shows what it has confirmed.
       */
-      if (fromIndex.length > 0) {
+      if (indexed.length > 0) {
         const balances = await client!.multicall({
-          contracts: fromIndex.map((address) => ({
+          contracts: indexed.map((address) => ({
             address,
             abi: erc721Abi,
             functionName: "balanceOf" as const,
@@ -254,14 +312,14 @@ export function useOwnedTokens(
           })),
           allowFailure: true,
         });
-        const short = fromIndex.filter((address, i) => {
+        const short = indexed.filter((address, i) => {
           const b = balances[i];
-          if (b?.status !== "success") return true;
+          if (b?.status !== "success") return false;
           const want = (b.result as bigint) > BigInt(MAX_PER_COLLECTION) ? BigInt(MAX_PER_COLLECTION) : (b.result as bigint);
           return BigInt(out[address.toLowerCase()]?.length ?? 0) < want;
         });
         if (short.length > 0) {
-          await Promise.all(short.map(readHistory));
+          await fromExplorer(short).catch(() => undefined);
           out = await confirm();
         }
       }

@@ -199,6 +199,17 @@ export function useHoldings(address: `0x${string}` | undefined) {
    * number the portfolio has no way to say "14 more coming" rather than
    * quietly ending the grid — which reads as "that is everything you own".
    */
+  /**
+   * The chain's own count per collection (lower-cased address), whatever the
+   * portfolio could load. A holder past the 2,000-per-collection ceiling in
+   * useOwnedTokens holds more than the cards show; the list says so.
+   */
+  const heldBy: Record<string, number> = {};
+  collections.forEach((c, i) => {
+    const entry = balances?.[i];
+    if (entry?.status === "success") heldBy[c.address.toLowerCase()] = Number(entry.result as bigint);
+  });
+
   const expected = (balances ?? []).reduce(
     (sum, entry) => sum + (entry?.status === "success" ? Number(entry.result as bigint) : 0),
     0,
@@ -218,10 +229,10 @@ export function useHoldings(address: `0x${string}` | undefined) {
    * complete, then swaps it in. The first load still fills in as it goes.
    */
   const last = useRef<
-    { address: string; tokens: ChainToken[]; collections: typeof collections; expected: number } | undefined
+    { address: string; tokens: ChainToken[]; collections: typeof collections; expected: number; heldBy: Record<string, number> } | undefined
   >(undefined);
   useEffect(() => {
-    if (settled && address !== undefined) last.current = { address, tokens, collections, expected };
+    if (settled && address !== undefined) last.current = { address, tokens, collections, expected, heldBy };
   });
   const previous = last.current;
   if (!settled && previous !== undefined && previous.address === address) {
@@ -231,6 +242,7 @@ export function useHoldings(address: `0x${string}` | undefined) {
       unlistable: [],
       pending: [],
       expected: previous.expected,
+      held: previous.heldBy,
       isDiscovering: false,
       isLoading: false,
     };
@@ -243,6 +255,7 @@ export function useHoldings(address: `0x${string}` | undefined) {
     /** Collections still being resolved, by name, for a "still looking" line. */
     pending: stillLooking ? unresolved : [],
     expected,
+    held: heldBy,
     /** Ids are still being discovered — more cards are coming. */
     isDiscovering: stillLooking,
     isLoading:
