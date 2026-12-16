@@ -415,3 +415,26 @@ create index if not exists token_owners_owner on token_owners (owner, collection
 
 alter table token_owners enable row level security;
 revoke all on token_owners from anon, authenticated;
+
+-- Writes to token_owners go through this, never a plain upsert (2026-12-16).
+-- A row keeps its owner when the incoming one comes from an older block, so
+-- the order writes arrive in cannot matter: during the first fill, overlapping
+-- runs let an older step overwrite a newer one and undid ~15,700 burns.
+-- Called by lib/ownershipIndex.ts as POST /rest/v1/rpc/upsert_token_owners
+-- with {"payload": [{collection, token_id, owner, block}, ...]}.
+create or replace function upsert_token_owners(payload jsonb)
+returns void
+language sql
+security invoker
+set search_path = public
+as $$
+  insert into token_owners (collection, token_id, owner, block, updated_at)
+  select r->>'collection', r->>'token_id', r->>'owner', (r->>'block')::bigint, now()
+  from jsonb_array_elements(payload) as r
+  on conflict (collection, token_id) do update
+    set owner = excluded.owner, block = excluded.block, updated_at = excluded.updated_at
+    where token_owners.block <= excluded.block;
+$$;
+
+revoke all on function upsert_token_owners(jsonb) from public, anon, authenticated;
+grant execute on function upsert_token_owners(jsonb) to service_role;

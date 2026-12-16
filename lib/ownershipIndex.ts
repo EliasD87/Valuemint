@@ -2,7 +2,7 @@ import "server-only";
 import { numberToHex, type Hex, type PublicClient } from "viem";
 import { CHUNK, CONFIRMATIONS } from "@/lib/logScan";
 import { OWNERSHIP_INDEXED } from "@/config/ownershipIndex";
-import { select, selectAll, upsert } from "@/lib/supabase";
+import { rpc, select, selectAll, upsert } from "@/lib/supabase";
 
 /**
  * Who owns each token of the collections in config/ownershipIndex.ts, kept by
@@ -16,7 +16,8 @@ import { select, selectAll, upsert } from "@/lib/supabase";
  */
 
 export const OWNERS_TABLE = "token_owners";
-export const OWNERS_CURSOR = "token-owners";
+/** "-v2" since 2026-12-16: a fresh cursor so the whole history is re-read under upsert_token_owners, correcting the rows plain upserts left stale. */
+export const OWNERS_CURSOR = "token-owners-v2";
 
 /** keccak256("Transfer(address,address,uint256)"). ERC-721 indexes all three, so its logs have four topics. */
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -37,8 +38,26 @@ const REWIND = 300n;
  */
 const STEP_BLOCKS = 3_000n;
 
-/** Rows written at once, each stream in the client's own 500-row requests. */
+/** Rows written at once: this many requests in flight, each of `WRITE_ROWS` rows. */
 const WRITE_STREAMS = 4;
+const WRITE_ROWS = 1_000;
+
+/**
+ * Rows are written through `upsert_token_owners` (supabase/schema.sql), which
+ * keeps a row's existing owner when the incoming one comes from an older
+ * block. Plain upserts let a slow run's older step overwrite a newer one:
+ * during the first fill on 2026-12-16 overlapping runs undid ~15,700 burns
+ * (the index said 24,848 boxes owned against a supply of 9,131). With "only
+ * if newer" the order of writes no longer matters: re-reads, retries and
+ * overlapping runs all converge on the latest owner.
+ */
+async function writeOwners(rows: ReadonlyArray<{ collection: string; token_id: string; owner: string; block: number }>) {
+  const batches: (typeof rows)[] = [];
+  for (let i = 0; i < rows.length; i += WRITE_ROWS) batches.push(rows.slice(i, i + WRITE_ROWS));
+  for (let i = 0; i < batches.length; i += WRITE_STREAMS) {
+    await Promise.all(batches.slice(i, i + WRITE_STREAMS).map((batch) => rpc("upsert_token_owners", { payload: batch })));
+  }
+}
 
 const FIRST_BLOCK = OWNERSHIP_INDEXED.reduce((m, c) => (c.fromBlock < m ? c.fromBlock : m), OWNERSHIP_INDEXED[0]!.fromBlock);
 
@@ -142,14 +161,8 @@ export async function syncTokenOwners(client: PublicClient, deadline: number): P
   while (from <= safeHead && Date.now() < deadline) {
     const to = from + STEP_BLOCKS - 1n > safeHead ? safeHead : from + STEP_BLOCKS - 1n;
     const rows = [...latestOwners(await transfers(client, from, to)).values()];
-    const at = new Date().toISOString();
-    const per = Math.ceil(rows.length / WRITE_STREAMS);
-    await Promise.all(
-      Array.from({ length: WRITE_STREAMS }, (_, i) => rows.slice(i * per, (i + 1) * per))
-        .filter((part) => part.length > 0)
-        .map((part) => upsert(OWNERS_TABLE, part.map((r) => ({ ...r, updated_at: at })), "collection,token_id")),
-    );
-    await upsert("index_cursor", [{ name: OWNERS_CURSOR, last_block: Number(to), updated_at: at }], "name");
+    await writeOwners(rows);
+    await upsert("index_cursor", [{ name: OWNERS_CURSOR, last_block: Number(to), updated_at: new Date().toISOString() }], "name");
     tokens += rows.length;
     reached = to;
     from = to + 1n;

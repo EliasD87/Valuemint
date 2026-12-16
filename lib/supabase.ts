@@ -225,3 +225,14 @@ export async function patch(
     prefer: "return=minimal",
   });
 }
+
+/**
+ * Call a database function (`POST /rest/v1/rpc/<name>`), for writes plain
+ * upserts cannot express, such as "only if newer" (token_owners, 2026-12-16).
+ * A no-op without a configured project, like every other write here.
+ */
+export async function rpc(name: string, args: Record<string, unknown>): Promise<void> {
+  const config = supabaseConfig();
+  if (config === undefined) return;
+  await request(config, `rpc/${name}`, { method: "POST", body: JSON.stringify(args), prefer: "return=minimal" });
+}
