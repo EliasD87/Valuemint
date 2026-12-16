@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { indexConfigured } from "@/lib/supabase";
 import { indexClient, syncSeaport, type SyncResult } from "@/lib/indexSync";
 import { syncCybereatorOpenings } from "@/lib/cybereatorIndex";
+import { syncTokenOwners } from "@/lib/ownershipIndex";
 
 /**
  * Advance the index.
@@ -119,9 +120,28 @@ export async function POST(request: Request): Promise<NextResponse> {
     openings = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
   }
 
+  /*
+    Who owns each Blind Box and Cybereator (lib/ownershipIndex.ts), for the
+    portfolio. Last, in what is left of the budget, and like the step above
+    never allowed to fail the order-book sync.
+  */
+  let owners: { tokens: number; to: number; done: boolean } | { error: string } = { tokens: 0, to: 0, done: false };
+  try {
+    const client = indexClient();
+    while (Date.now() - started < BUDGET_MS - 15_000) {
+      const r = await syncTokenOwners(client);
+      owners = { tokens: ("tokens" in owners ? owners.tokens : 0) + r.tokens, to: r.to, done: r.done };
+      if (r.done) break;
+    }
+  } catch (err) {
+    console.error("[index] token owners failed", err);
+    owners = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
+  }
+
   const last = passes[passes.length - 1];
   return NextResponse.json({
     openings,
+    owners,
     ok: true,
     passes: passes.length,
     head: last?.head ?? 0,

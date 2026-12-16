@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { numberToHex, type Hex, type PublicClient } from "viem";
 import { CYBEREATOR_OPENER, CYBEREATOR_TOPICS } from "@/lib/cybereator";
 import { indexConfigured, select, selectAll } from "@/lib/supabase";
+import { CHUNK } from "@/lib/logScan";
 
 /**
  * Every Cybereator opening, read from the opener contract's `Opened` logs.
@@ -29,11 +30,8 @@ export const FROM_BLOCK = 16_730_000n;
 export const OPENINGS_TABLE = "cybereator_openings";
 export const OPENINGS_CURSOR = "cybereator-opened";
 
-/** Under the node's measured ~29,800-block cap per request. */
-const CHUNK = 20_000n;
-
-/** Chunk requests in flight at once. */
-const PARALLEL = 6;
+/** Chunk requests in flight at once. The chunk is the node's cap, shared (lib/logScan.ts). */
+const PARALLEL = 8;
 
 /** History is kept in marks this far apart (~2-3 days of blocks); only blocks after the last mark are read per call. */
 const SETTLE_STEP = 200_000n;

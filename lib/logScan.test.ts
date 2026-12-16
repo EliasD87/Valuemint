@@ -169,7 +169,7 @@ describe("scanLogs", () => {
    * the previous chunk had already found.
    */
   it("does not climb back to a width the endpoint already refused", async () => {
-    const cap = CHUNK / 8n;
+    const cap = CHUNK / 4n;
     const { client, calls } = fakeClient({ head: CHUNK * 4n, capBlocks: cap });
     await scanLogs(client, params(0n));
 
@@ -288,7 +288,7 @@ describe("scanLogs", () => {
   });
 
   it("carries the learned ceiling into the next scan, not just the current one", async () => {
-    const cap = CHUNK / 8n;
+    const cap = CHUNK / 4n;
     const first = fakeClient({ head: CHUNK * 2n, capBlocks: cap });
     await scanLogs(first.client, params(0n));
     const firstFailures = first.calls.filter((c) => c.to - c.from + 1n > cap).length;

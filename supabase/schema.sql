@@ -389,3 +389,29 @@ create table if not exists cybereator_openings (
 
 alter table cybereator_openings enable row level security;
 revoke all on cybereator_openings from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Token owners
+-- ---------------------------------------------------------------------------
+
+-- The current owner of every SoDEX Blind Box and Cybereator: the recipient of
+-- each token's latest Transfer, kept by the 30-second sync
+-- (lib/ownershipIndex.ts, cursor 'token-owners'). The portfolio reads it via
+-- /api/holdings instead of walking each collection's history in the browser
+-- (2026-12-16: ~3,800 requests at the node's new 1,000-block cap). A cache of
+-- chain state: safe to truncate with its cursor row, the next runs refill it.
+-- The page still confirms every id with ownerOf, so a stale row can never show
+-- a piece the wallet does not hold.
+create table if not exists token_owners (
+  collection  text        not null,
+  token_id    text        not null,
+  owner       text        not null,
+  block       bigint      not null,
+  updated_at  timestamptz not null default now(),
+  primary key (collection, token_id)
+);
+
+create index if not exists token_owners_owner on token_owners (owner, collection);
+
+alter table token_owners enable row level security;
+revoke all on token_owners from anon, authenticated;

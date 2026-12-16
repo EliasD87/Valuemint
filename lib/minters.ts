@@ -1,4 +1,5 @@
 import "server-only";
+import { CHUNK } from "@/lib/logScan";
 import { createPublicClient, fallback, http, parseAbiItem, zeroAddress, type Address, type PublicClient } from "viem";
 import { RPC_HTTP, SECONDS_PER_BLOCK, valuechain } from "@/config/chain";
 import { deployment, legacyFactories } from "@/config/contracts";
@@ -121,8 +122,7 @@ export interface Minters {
   head: number;
 }
 
-/** What one request may span: under the node's own cap (~29,800 blocks, measured). */
-const CHUNK = 20_000n;
+/** What one request may span: the node's cap, shared (lib/logScan.ts). 1,000 blocks since 2026-12-16. */
 const PARALLEL = 8;
 /** A few blocks short of the head, as the order book reads, so a re-org cannot leave a phantom mint. */
 const CONFIRMATIONS = 6n;

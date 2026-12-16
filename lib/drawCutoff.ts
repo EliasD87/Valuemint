@@ -1,3 +1,4 @@
+import { CHUNK } from "@/lib/logScan";
 import { parseAbiItem, type PublicClient } from "viem";
 
 /**
@@ -18,8 +19,8 @@ const TRANSFER = parseAbiItem("event Transfer(address indexed from, address inde
 /** ValueChain's block time, used only to aim the search; the answer is exact. */
 const BLOCK_SECONDS = 2.04;
 
-/** Under the node's measured `eth_getLogs` range cap (~29,793), with room. */
-const LOG_CHUNK = 10_000n;
+/** The node's `eth_getLogs` range cap, shared (lib/logScan.ts): 1,000 blocks since 2026-12-16. */
+const LOG_CHUNK = CHUNK;
 
 /** The first block whose timestamp is at or after `at`. */
 export async function firstBlockAtOrAfter(client: PublicClient, at: Date): Promise<bigint> {
@@ -45,6 +46,31 @@ export async function firstBlockAtOrAfter(client: PublicClient, at: Date): Promi
 }
 
 /**
+ * Mints in [from, to], split in half when the node refuses: a busy stretch of
+ * box mints can exceed what one response may carry (10 MB, 2026-12-16).
+ */
+async function mintsIn(
+  client: PublicClient,
+  collection: `0x${string}`,
+  from: bigint,
+  to: bigint,
+): Promise<Array<{ args: { tokenId?: bigint }; blockNumber: bigint }>> {
+  try {
+    return await client.getLogs({
+      address: collection,
+      event: TRANSFER,
+      args: { from: "0x0000000000000000000000000000000000000000" },
+      fromBlock: from,
+      toBlock: to,
+    });
+  } catch (err) {
+    if (to <= from) throw err;
+    const mid = from + (to - from) / 2n;
+    return [...(await mintsIn(client, collection, from, mid)), ...(await mintsIn(client, collection, mid + 1n, to))];
+  }
+}
+
+/**
  * The lowest id minted at or after `fromBlock`, or undefined if nothing has
  * been minted since. Walks forward in chunks and stops at the first chunk
  * with a mint in it; mints are frequent, so that is normally the first.
@@ -57,13 +83,7 @@ export async function firstMintFrom(
   const head = await client.getBlockNumber();
   for (let start = fromBlock; start <= head; start += LOG_CHUNK) {
     const end = start + LOG_CHUNK - 1n > head ? head : start + LOG_CHUNK - 1n;
-    const logs = await client.getLogs({
-      address: collection,
-      event: TRANSFER,
-      args: { from: "0x0000000000000000000000000000000000000000" },
-      fromBlock: start,
-      toBlock: end,
-    });
+    const logs = await mintsIn(client, collection, start, end);
     let best: { tokenId: bigint; block: bigint } | undefined;
     for (const log of logs) {
       const id = log.args.tokenId;

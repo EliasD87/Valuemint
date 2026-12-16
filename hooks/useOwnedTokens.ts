@@ -6,6 +6,7 @@ import { erc721Abi, parseAbiItem, type Address } from "viem";
 import { scanLogs } from "@/lib/logScan";
 import { orderBookFloor } from "@/lib/seaport";
 import { deployment } from "@/config/contracts";
+import { ownershipIndexed } from "@/config/ownershipIndex";
 
 /**
  * Which tokens an address holds in a collection that cannot be asked directly.
@@ -143,56 +144,127 @@ export function useOwnedTokens(
     queryFn: async (): Promise<Record<string, bigint[]>> => {
       const head = await client!.getBlockNumber();
       const candidates = new Map<string, Set<string>>();
+      const add = (address: string, id: bigint | string | undefined) => {
+        if (id === undefined) return;
+        const k = address.toLowerCase();
+        const set = candidates.get(k) ?? new Set<string>();
+        set.add(id.toString());
+        candidates.set(k, set);
+      };
 
-      await Promise.all(
-        collections.map(async (address) => {
-          const inbound = await scanLogs(client!, {
-            address,
-            event: TRANSFER,
-            args: { to: owner! },
-            fromBlock: await firstBlockOf(address, head),
+      /*
+        The Blind Box and Cybereator from the index (config/ownershipIndex.ts),
+        one request, plus the few blocks since it last ran, so a piece received
+        seconds ago still shows. Their whole history read here took ~190
+        requests by 2026-12-16 and the portfolio looked stuck. If the index
+        cannot answer, they join the chain read below as before.
+      */
+      const indexed = collections.filter((c) => ownershipIndexed(c));
+      let fromChain: readonly Address[] = collections;
+      let fromIndex: readonly Address[] = [];
+      if (indexed.length > 0) {
+        try {
+          const res = await fetch(`/api/holdings?owner=${owner!}&collections=${indexed.join(",")}`, {
+            signal: AbortSignal.timeout(10_000),
           });
-
-          const ids = new Set<string>();
-          for (const log of inbound) {
-            const id = (log.args as { tokenId?: bigint }).tokenId;
-            if (id !== undefined) ids.add(id.toString());
+          if (res.ok) {
+            const body = (await res.json()) as { ids: Record<string, string[]>; indexedTo: string };
+            for (const [address, ids] of Object.entries(body.ids)) for (const id of ids) add(address, id);
+            const since = BigInt(body.indexedTo) + 1n;
+            if (since <= head) {
+              const recent = await client!.getLogs({
+                address: indexed,
+                event: TRANSFER,
+                args: { to: owner! },
+                fromBlock: since,
+                toBlock: head,
+              });
+              for (const log of recent) add(log.address, log.args.tokenId);
+            }
+            fromIndex = indexed;
+            fromChain = collections.filter((c) => !ownershipIndexed(c));
           }
-          if (ids.size > 0) candidates.set(address.toLowerCase(), ids);
-        }),
-      );
+        } catch {
+          // The index did not answer; read the chain for these too.
+        }
+      }
 
-      if (candidates.size === 0) return {};
+      /** Every token that ever arrived at the owner in `address`, from the chain's own history. */
+      const readHistory = async (address: Address) => {
+        const inbound = await scanLogs(client!, {
+          address,
+          event: TRANSFER,
+          args: { to: owner! },
+          fromBlock: await firstBlockOf(address, head),
+        });
+        for (const log of inbound) add(address, (log.args as { tokenId?: bigint }).tokenId);
+      };
+
+      await Promise.all(fromChain.map(readHistory));
 
       /**
-       * The logs propose; the chain disposes.
+       * The logs (or the index) propose; the chain disposes.
        *
        * An arrival is not possession. Every id is checked against `ownerOf`, so
-       * a token sold, burned or moved on since simply fails the check.
+       * a token sold, burned or moved on since simply fails the check. A wrong
+       * index row can therefore never show a piece the wallet does not own.
        */
-      const flat = [...candidates.entries()].flatMap(([addr, ids]) =>
-        [...ids].slice(0, MAX_PER_COLLECTION * 2).map((id) => ({ addr, id: BigInt(id) })),
-      );
+      const confirm = async (): Promise<Record<string, bigint[]>> => {
+        const flat = [...candidates.entries()].flatMap(([addr, ids]) =>
+          [...ids].slice(0, MAX_PER_COLLECTION * 2).map((id) => ({ addr, id: BigInt(id) })),
+        );
+        if (flat.length === 0) return {};
+        const checked = await client!.multicall({
+          contracts: flat.map((f) => ({
+            address: f.addr as Address,
+            abi: erc721Abi,
+            functionName: "ownerOf" as const,
+            args: [f.id],
+          })),
+          allowFailure: true,
+        });
+        const out: Record<string, bigint[]> = {};
+        checked.forEach((r, i) => {
+          const f = flat[i];
+          if (f === undefined || r.status !== "success") return;
+          if ((r.result as Address).toLowerCase() !== owner!.toLowerCase()) return;
+          const list = out[f.addr] ?? [];
+          if (list.length < MAX_PER_COLLECTION) list.push(f.id);
+          out[f.addr] = list;
+        });
+        return out;
+      };
 
-      const checked = await client!.multicall({
-        contracts: flat.map((f) => ({
-          address: f.addr as Address,
-          abi: erc721Abi,
-          functionName: "ownerOf" as const,
-          args: [f.id],
-        })),
-        allowFailure: true,
-      });
+      let out = await confirm();
 
-      const out: Record<string, bigint[]> = {};
-      checked.forEach((r, i) => {
-        const f = flat[i];
-        if (f === undefined || r.status !== "success") return;
-        if ((r.result as Address).toLowerCase() !== owner!.toLowerCase()) return;
-        const list = out[f.addr] ?? [];
-        if (list.length < MAX_PER_COLLECTION) list.push(f.id);
-        out[f.addr] = list;
-      });
+      /*
+        And it cannot miss one either (owner, 2026-12-16: "it can not make
+        mistake"). The chain's own count, `balanceOf`, is compared with what
+        the index found; any collection short of it is read from its whole
+        history as before. The worst case is the old speed, never a missing
+        piece.
+      */
+      if (fromIndex.length > 0) {
+        const balances = await client!.multicall({
+          contracts: fromIndex.map((address) => ({
+            address,
+            abi: erc721Abi,
+            functionName: "balanceOf" as const,
+            args: [owner!],
+          })),
+          allowFailure: true,
+        });
+        const short = fromIndex.filter((address, i) => {
+          const b = balances[i];
+          if (b?.status !== "success") return true;
+          const want = (b.result as bigint) > BigInt(MAX_PER_COLLECTION) ? BigInt(MAX_PER_COLLECTION) : (b.result as bigint);
+          return BigInt(out[address.toLowerCase()]?.length ?? 0) < want;
+        });
+        if (short.length > 0) {
+          await Promise.all(short.map(readHistory));
+          out = await confirm();
+        }
+      }
 
       // Newest first, so a holder sees what arrived most recently at the top.
       for (const addr of Object.keys(out)) out[addr]!.sort((a, b) => (a > b ? -1 : 1));

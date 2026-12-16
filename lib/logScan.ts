@@ -37,6 +37,12 @@ export const CONFIRMATIONS = 6n;
  *                          refused, halved four times and retried: 54 requests
  *                          for a full scan, **27 of them failures**.
  *
+ *   2026-12-16      1,000  both endpoints now refuse 1,024 and accept 1,000
+ *                          ("getLogs request exceeded max allowed range",
+ *                          -32012). Every reader that used a fixed 10,000 or
+ *                          20,000 failed outright (the Blind Box draw cut-off)
+ *                          or crawled (the portfolio looked stuck), so this
+ *                          is the one number they all now share.
  * Re-measured 2026-09-16 by binary search against both endpoints: the largest
  * accepted range is ~29,793 blocks. 20,000 sits inside that with 1.5x headroom.
  *
@@ -48,7 +54,7 @@ export const CONFIRMATIONS = 6n;
  * The number matters less than `ceiling` below, which is what stops the next
  * change of theirs from costing a failure on every chunk again.
  */
-export const CHUNK = 20_000n;
+export const CHUNK = 1_000n;
 
 /** Below this a range is not worth splitting further — the endpoint is refusing for another reason. */
 const MIN_CHUNK = 250n;

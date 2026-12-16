@@ -1,0 +1,162 @@
+import "server-only";
+import { numberToHex, type Hex, type PublicClient } from "viem";
+import { CHUNK, CONFIRMATIONS } from "@/lib/logScan";
+import { OWNERSHIP_INDEXED } from "@/config/ownershipIndex";
+import { select, selectAll, upsert } from "@/lib/supabase";
+
+/**
+ * Who owns each token of the collections in config/ownershipIndex.ts, kept by
+ * the 30-second index sync (app/api/index/sync) and read by /api/holdings.
+ *
+ * One row per token: the `to` of its latest Transfer. Same shape as the other
+ * index jobs: a cursor row in `index_cursor`, a re-read of the last few hundred
+ * blocks every run so a reorg heals itself (the writes are upserts), and the
+ * cursor moved only after the rows are written. A burn leaves the zero address
+ * as owner, which no wallet asks for.
+ */
+
+export const OWNERS_TABLE = "token_owners";
+export const OWNERS_CURSOR = "token-owners";
+
+/** keccak256("Transfer(address,address,uint256)"). ERC-721 indexes all three, so its logs have four topics. */
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+/** The chunk is the node's cap, shared (lib/logScan.ts): 1,000 blocks since 2026-12-16. */
+const PARALLEL = 8;
+const REWIND = 300n;
+
+/**
+ * Blocks per run: 40 requests at the node's 1,000-block cap, five rounds of
+ * eight. The Blind Box has ~423,000 transfers since block 14,451,995, so the
+ * first fill is ~95 runs, several per sync call; after that a run reads about
+ * fifteen blocks.
+ */
+const MAX_BLOCKS_PER_RUN = 40_000n;
+
+const FIRST_BLOCK = OWNERSHIP_INDEXED.reduce((m, c) => (c.fromBlock < m ? c.fromBlock : m), OWNERSHIP_INDEXED[0]!.fromBlock);
+
+export interface RawLog {
+  address: Hex;
+  topics: Hex[];
+  blockNumber: Hex;
+  logIndex: Hex;
+}
+
+const topicAddress = (t: Hex) => `0x${t.slice(26)}`.toLowerCase();
+
+/**
+ * One range of transfers, split in half until the node will answer it.
+ *
+ * Measured 2026-12-16: a 1,000-block stretch of Blind Box mints returned more
+ * than 10 MB, past what a response may carry, so the range cap alone is not
+ * enough. A single block that still fails is a real error and is thrown; the
+ * cursor has not moved, so the next run reads it again.
+ */
+async function transfersIn(client: PublicClient, from: bigint, to: bigint): Promise<RawLog[]> {
+  try {
+    return (await client.request({
+      method: "eth_getLogs",
+      params: [
+        {
+          address: OWNERSHIP_INDEXED.map((c) => c.address as Hex),
+          fromBlock: numberToHex(from),
+          toBlock: numberToHex(to),
+          topics: [TRANSFER_TOPIC],
+        },
+      ],
+    } as never)) as RawLog[];
+  } catch (err) {
+    if (to <= from) throw err;
+    const mid = from + (to - from) / 2n;
+    return [...(await transfersIn(client, from, mid)), ...(await transfersIn(client, mid + 1n, to))];
+  }
+}
+
+async function transfers(client: PublicClient, from: bigint, to: bigint): Promise<RawLog[]> {
+  const ranges: Array<[bigint, bigint]> = [];
+  for (let f = from; f <= to; f += CHUNK) ranges.push([f, f + CHUNK - 1n > to ? to : f + CHUNK - 1n]);
+  const out: RawLog[] = [];
+  for (let i = 0; i < ranges.length; i += PARALLEL) {
+    const batch = await Promise.all(ranges.slice(i, i + PARALLEL).map(([f, t]) => transfersIn(client, f, t)));
+    for (const logs of batch) out.push(...logs);
+  }
+  return out;
+}
+
+/**
+ * The owner of each token after these logs, in chain order: the `to` of its
+ * last Transfer. One row per token, so an upsert never touches a row twice.
+ * Logs that are not ERC-721 transfers (fewer than four topics) are ignored.
+ */
+export function latestOwners(logs: readonly RawLog[]): Map<string, { collection: string; token_id: string; owner: string; block: number }> {
+  const ordered = logs
+    .filter((l) => l.topics.length === 4)
+    .slice()
+    .sort((a, b) => {
+      const byBlock = BigInt(a.blockNumber) - BigInt(b.blockNumber);
+      return byBlock !== 0n ? (byBlock < 0n ? -1 : 1) : Number(BigInt(a.logIndex) - BigInt(b.logIndex));
+    });
+  const latest = new Map<string, { collection: string; token_id: string; owner: string; block: number }>();
+  for (const l of ordered) {
+    const collection = l.address.toLowerCase();
+    const id = BigInt(l.topics[3]!).toString();
+    latest.set(`${collection}:${id}`, { collection, token_id: id, owner: topicAddress(l.topics[2]!), block: Number(BigInt(l.blockNumber)) });
+  }
+  return latest;
+}
+
+export interface OwnersSyncResult {
+  from: number;
+  to: number;
+  tokens: number;
+  done: boolean;
+}
+
+export async function syncTokenOwners(client: PublicClient): Promise<OwnersSyncResult> {
+  const head = await client.getBlockNumber();
+  const safeHead = head > CONFIRMATIONS ? head - CONFIRMATIONS : 0n;
+
+  const [cursor] = await select<{ last_block: number }>(
+    `index_cursor?name=eq.${OWNERS_CURSOR}&select=last_block&limit=1`,
+  );
+  const committed = cursor === undefined ? FIRST_BLOCK - 1n : BigInt(cursor.last_block);
+  const rewound = committed - REWIND > FIRST_BLOCK ? committed - REWIND : FIRST_BLOCK;
+  const capped = rewound + MAX_BLOCKS_PER_RUN - 1n;
+  const to = capped > safeHead ? safeHead : capped;
+  if (rewound > to) return { from: Number(rewound), to: Number(committed), tokens: 0, done: true };
+
+  const latest = latestOwners(await transfers(client, rewound, to));
+
+  const at = new Date().toISOString();
+  await upsert(OWNERS_TABLE, [...latest.values()].map((r) => ({ ...r, updated_at: at })), "collection,token_id");
+  await upsert("index_cursor", [{ name: OWNERS_CURSOR, last_block: Number(to), updated_at: at }], "name");
+
+  return { from: Number(rewound), to: Number(to), tokens: latest.size, done: to >= safeHead };
+}
+
+/**
+ * The tokens `owner` holds in `collections`, and the block the index has read
+ * to. Undefined while the index is not filled to within `MAX_LAG` of the head,
+ * so a half-built index never answers as if it were the truth.
+ */
+const MAX_LAG = 3_000n;
+
+export async function readHoldings(
+  owner: string,
+  collections: readonly string[],
+  head: bigint,
+): Promise<{ to: bigint; ids: Record<string, string[]> } | undefined> {
+  const [cursor] = await select<{ last_block: number }>(
+    `index_cursor?name=eq.${OWNERS_CURSOR}&select=last_block&limit=1`,
+  );
+  if (cursor === undefined) return undefined;
+  const to = BigInt(cursor.last_block);
+  if (head - to > MAX_LAG) return undefined;
+
+  const rows = await selectAll<{ collection: string; token_id: string }>(
+    `${OWNERS_TABLE}?owner=eq.${owner.toLowerCase()}&collection=in.(${collections.map((c) => c.toLowerCase()).join(",")})&select=collection,token_id`,
+  );
+  const ids: Record<string, string[]> = {};
+  for (const r of rows) (ids[r.collection] ??= []).push(r.token_id);
+  return { to, ids };
+}
