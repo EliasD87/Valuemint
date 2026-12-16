@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
 import { indexConfigured, select } from "@/lib/supabase";
 import { CURSOR } from "@/lib/indexSync";
+import { OPENINGS_CURSOR } from "@/lib/cybereatorOpenings";
+import { OWNERS_CURSOR } from "@/lib/ownershipIndex";
+
+/**
+ * The two jobs that run after the order book in the same sync (2026-12-16):
+ * Cybereator openings and Blind Box / Cybereator owners. Each writes its own
+ * cursor every run, so an old one means that job has stopped. The order book
+ * stays the headline status; these are reported beside it and count against
+ * `healthy`, because a stalled owners index is what sends the portfolio back
+ * to its slow path.
+ */
+const JOBS = { openings: OPENINGS_CURSOR, owners: OWNERS_CURSOR } as const;
 
 /**
  * Is the index alive?
@@ -93,11 +105,33 @@ export async function GET(): Promise<NextResponse> {
     const status =
       age === null ? "unknown" : age * 1000 <= STALE_MS ? "fresh" : age * 1000 <= COLD_MS ? "stale" : "cold";
 
+    const jobRows = await select<CursorRow & { name: string }>(
+      `index_cursor?name=in.(${Object.values(JOBS).join(",")})&select=name,last_block,updated_at`,
+    );
+    const jobs = Object.fromEntries(
+      Object.entries(JOBS).map(([job, name]) => {
+        const row = jobRows.find((r) => r.name === name);
+        if (row === undefined) return [job, { status: "never-run" }];
+        const jobAge = Math.round((Date.now() - new Date(row.updated_at).getTime()) / 1000);
+        return [
+          job,
+          {
+            status: jobAge * 1000 <= STALE_MS ? "fresh" : "stale",
+            ageSeconds: jobAge,
+            indexedBlock: row.last_block,
+            blocksBehindOrderBook: cursor.last_block - row.last_block,
+          },
+        ];
+      }),
+    );
+    const jobsHealthy = Object.values(jobs).every((j) => (j as { status: string }).status === "fresh");
+
     return NextResponse.json(
       {
         status,
         /** False only when the site has stopped using the index at all. */
-        healthy: status === "fresh",
+        healthy: status === "fresh" && jobsHealthy,
+        jobs,
         ageSeconds: age,
         indexedBlock: cursor.last_block,
         indexedAt: cursor.updated_at,
