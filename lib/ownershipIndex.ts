@@ -26,12 +26,19 @@ const PARALLEL = 8;
 const REWIND = 300n;
 
 /**
- * Blocks per run: 40 requests at the node's 1,000-block cap, five rounds of
- * eight. The Blind Box has ~423,000 transfers since block 14,451,995, so the
- * first fill is ~95 runs, several per sync call; after that a run reads about
- * fifteen blocks.
+ * Blocks per step. Each step is read, written and committed (cursor moved)
+ * before the next, so progress is saved as it goes.
+ *
+ * It was one 40,000-block read per run until 2026-12-16, when the first fill
+ * met ~117,000 Blind Box transfers inside 8,000 blocks just past 16.16M: the
+ * read and the write together outlasted the function's 60 s, the cursor never
+ * moved, and every run started the same stretch again. At 3,000 blocks the
+ * densest step is about 44,000 rows.
  */
-const MAX_BLOCKS_PER_RUN = 40_000n;
+const STEP_BLOCKS = 3_000n;
+
+/** Rows written at once, each stream in the client's own 500-row requests. */
+const WRITE_STREAMS = 4;
 
 const FIRST_BLOCK = OWNERSHIP_INDEXED.reduce((m, c) => (c.fromBlock < m ? c.fromBlock : m), OWNERSHIP_INDEXED[0]!.fromBlock);
 
@@ -112,7 +119,13 @@ export interface OwnersSyncResult {
   done: boolean;
 }
 
-export async function syncTokenOwners(client: PublicClient): Promise<OwnersSyncResult> {
+/**
+ * Read forward in steps until the head or `deadline` (a Date.now() value),
+ * committing after each step. A step is only started before the deadline, so
+ * pass one that leaves room for a dense step (~20 s) inside the function's
+ * time limit.
+ */
+export async function syncTokenOwners(client: PublicClient, deadline: number): Promise<OwnersSyncResult> {
   const head = await client.getBlockNumber();
   const safeHead = head > CONFIRMATIONS ? head - CONFIRMATIONS : 0n;
 
@@ -121,17 +134,28 @@ export async function syncTokenOwners(client: PublicClient): Promise<OwnersSyncR
   );
   const committed = cursor === undefined ? FIRST_BLOCK - 1n : BigInt(cursor.last_block);
   const rewound = committed - REWIND > FIRST_BLOCK ? committed - REWIND : FIRST_BLOCK;
-  const capped = rewound + MAX_BLOCKS_PER_RUN - 1n;
-  const to = capped > safeHead ? safeHead : capped;
-  if (rewound > to) return { from: Number(rewound), to: Number(committed), tokens: 0, done: true };
+  if (rewound > safeHead) return { from: Number(rewound), to: Number(committed), tokens: 0, done: true };
 
-  const latest = latestOwners(await transfers(client, rewound, to));
+  let from = rewound;
+  let reached = committed;
+  let tokens = 0;
+  while (from <= safeHead && Date.now() < deadline) {
+    const to = from + STEP_BLOCKS - 1n > safeHead ? safeHead : from + STEP_BLOCKS - 1n;
+    const rows = [...latestOwners(await transfers(client, from, to)).values()];
+    const at = new Date().toISOString();
+    const per = Math.ceil(rows.length / WRITE_STREAMS);
+    await Promise.all(
+      Array.from({ length: WRITE_STREAMS }, (_, i) => rows.slice(i * per, (i + 1) * per))
+        .filter((part) => part.length > 0)
+        .map((part) => upsert(OWNERS_TABLE, part.map((r) => ({ ...r, updated_at: at })), "collection,token_id")),
+    );
+    await upsert("index_cursor", [{ name: OWNERS_CURSOR, last_block: Number(to), updated_at: at }], "name");
+    tokens += rows.length;
+    reached = to;
+    from = to + 1n;
+  }
 
-  const at = new Date().toISOString();
-  await upsert(OWNERS_TABLE, [...latest.values()].map((r) => ({ ...r, updated_at: at })), "collection,token_id");
-  await upsert("index_cursor", [{ name: OWNERS_CURSOR, last_block: Number(to), updated_at: at }], "name");
-
-  return { from: Number(rewound), to: Number(to), tokens: latest.size, done: to >= safeHead };
+  return { from: Number(rewound), to: Number(reached), tokens, done: reached >= safeHead };
 }
 
 /**

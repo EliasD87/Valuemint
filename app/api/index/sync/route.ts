@@ -128,11 +128,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   let owners: { tokens: number; to: number; done: boolean } | { error: string } = { tokens: 0, to: 0, done: false };
   try {
     const client = indexClient();
-    while (Date.now() - started < BUDGET_MS - 15_000) {
-      const r = await syncTokenOwners(client);
-      owners = { tokens: ("tokens" in owners ? owners.tokens : 0) + r.tokens, to: r.to, done: r.done };
-      if (r.done) break;
-    }
+    /* Steps start until 30 s in; the densest step takes ~20 s, inside the 60 s limit. */
+    const r = await syncTokenOwners(client, started + 30_000);
+    owners = { tokens: r.tokens, to: r.to, done: r.done };
   } catch (err) {
     console.error("[index] token owners failed", err);
     owners = { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" };
