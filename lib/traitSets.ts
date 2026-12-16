@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createPublicClient, fallback, http, keccak256, numberToHex, parseAbi, toBytes, type Address } from "viem";
 import { RPC_HTTP, valuechain } from "@/config/chain";
 import { criteriaTree, type CriteriaTree } from "@/lib/criteria";
@@ -215,9 +216,58 @@ async function pinnedBlock(attempt: number): Promise<bigint> {
 /** Packed level words that are complete — every id in them minted — never change. */
 const settledWords = new Map<string, bigint>();
 
+/**
+ * Settled words kept in the server cache that outlives deploys, 64 at a time
+ * (8,192 boxes). `settledWords` above lives in one instance's memory, so a
+ * cold instance read every word again: ~1,650 words for the Blind Box and the
+ * filter took ~10 s uncached (2026-12-16). A group is only cached once every
+ * id in it is minted, because only then can none of its levels change.
+ */
+const WORD_GROUP = 64;
+
+function settledGroup(collection: Address, group: number, blockNumber: bigint): Promise<string[]> {
+  return unstable_cache(
+    async () => {
+      const words = await withRpcRetry(() =>
+        client.multicall({
+          contracts: Array.from({ length: WORD_GROUP }, (_, i) => ({
+            address: collection,
+            abi: LEVEL_ABI,
+            functionName: "packedBoxLevels" as const,
+            args: [BigInt(group * WORD_GROUP + i)] as const,
+          })),
+          allowFailure: false,
+          batchSize: 8192,
+          blockNumber,
+        }),
+      );
+      return (words as bigint[]).map((w) => w.toString());
+    },
+    ["box-level-words", collection.toLowerCase(), String(group)],
+    { revalidate: false },
+  )();
+}
+
 async function levelWords(collection: Address, bound: bigint, minted: bigint, blockNumber: bigint): Promise<bigint[]> {
   const last = Number(bound >> 7n);
   const key = (w: number) => `${collection.toLowerCase()}:${w}`;
+
+  /* Whole settled groups this instance has not seen: from the shared cache, a few at a time. */
+  const groups: number[] = [];
+  for (let g = 0; (g + 1) * WORD_GROUP - 1 <= last; g++) {
+    const lastIdOfGroup = BigInt((g + 1) * WORD_GROUP) * 128n - 1n;
+    if (lastIdOfGroup > minted) break;
+    if (!settledWords.has(key(g * WORD_GROUP)) || !settledWords.has(key((g + 1) * WORD_GROUP - 1))) groups.push(g);
+  }
+  for (let i = 0; i < groups.length; i += 6) {
+    await Promise.all(
+      groups.slice(i, i + 6).map(async (g) => {
+        const words = await settledGroup(collection, g, blockNumber);
+        words.forEach((w, j) => settledWords.set(key(g * WORD_GROUP + j), BigInt(w)));
+      }),
+    );
+  }
+
   const missing: number[] = [];
   for (let w = 0; w <= last; w++) if (!settledWords.has(key(w))) missing.push(w);
 
