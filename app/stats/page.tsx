@@ -25,11 +25,15 @@ export const metadata = pageMeta({
  * the page would have fetched them with — so the first paint is the finished
  * page, and the browser only refreshes it from there.
  *
- * Regenerated at most every 30 seconds, and only when someone asks. The
+ * Regenerated at most every five minutes, and only when someone asks. The
  * sync job advances the index every few seconds, so this is the staleness a
  * visitor can see before their own tab catches up, not the index's.
+ *
+ * It was 30 seconds until 2026-12-19, and each rebuild stores ~1.4 MB (the
+ * page and its seed), billed as ISR writes per 8 KB: one of the two biggest
+ * sources of the site's write units.
  */
-export const revalidate = 30;
+export const revalidate = 300;
 
 /** The same tolerance the browser applies before it trusts the index. */
 const MAX_LAG_MS = 180_000;

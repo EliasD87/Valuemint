@@ -25,8 +25,13 @@ import { fetchOwnerCount, fetchTopHolders } from "@/lib/topHolders";
  * background at most once a minute (was an hour, 2026-10-30). The page now
  * carries its floor, volumes, holders and history, which an hour would make
  * visibly wrong; a minute is less than the browser takes to refresh them anyway.
+ *
+ * Five minutes since 2026-12-19. Each rebuild stores the whole page with its
+ * seed, ~1 MB for Cybereator and the Blind Box, and Vercel bills ISR writes
+ * per 8 KB: once a minute was ~100k-200k write units a day. The seed is only
+ * the first paint; the browser replaces every figure within seconds.
  */
-export const revalidate = 60;
+export const revalidate = 300;
 
 /** The same tolerance the browser applies before it trusts the index. */
 const MAX_LAG_MS = 180_000;
