@@ -622,8 +622,16 @@
  * That mark was duly absolutely positioned and stretched to 100% x 100% over
  * the box it was meant to label, so the artwork vanished behind a card-sized
  * white wordmark and every box card looked blank.
+ *
+ * The outer pair's image sits in a <picture> (2026-12-20, so phones skip
+ * them), so it is matched one level down; the <picture> itself takes no box.
  */
-.hx-card-art > img {
+.hx-card-art > picture {
+  display: contents;
+}
+
+.hx-card-art > img,
+.hx-card-art > picture > img {
   position: absolute;
   inset: 0;
   width: 100%;

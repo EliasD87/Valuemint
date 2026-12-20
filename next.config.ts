@@ -180,8 +180,13 @@ const nextConfig: NextConfig = {
        * included million. Not `immutable` like /art: these folders have had
        * files replaced in place (the KOL portraits), so a day, then a
        * revalidation, with a week of serving the old copy meanwhile.
+       *
+       * "trenches" and "avatars" joined on 2026-12-20. They had been left out,
+       * so the ten Trenches pictures were re-asked on every visit, and each
+       * waited on that round trip before showing - the page the owner
+       * singled out as slow.
        */
-      ...["hero", "heroes", "boxes", "brand", "covers", "featured", "kols"].map((dir) => ({
+      ...["hero", "heroes", "boxes", "brand", "covers", "featured", "kols", "trenches", "avatars"].map((dir) => ({
         source: `/${dir}/:path*`,
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       })),

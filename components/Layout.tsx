@@ -545,11 +545,15 @@ function MenuThumb({ kind }: { kind: "trenches" | "kols" }) {
   }
   return (
     <span className="nav-thumb nav-thumb-stack" aria-hidden="true">
-      {/* Three with colour and a face in the middle: the rest are mostly white ground at this size. */}
+      {/*
+        Three with colour and a face in the middle: the rest are mostly white ground at this size.
+        96px copies in /kols/nav (2026-12-20): the menu shows them at about 37px, and the
+        640px roster portraits it used to load came to 195 KB for three dots.
+      */}
       {["07", "09", "20"].map((n) => (
         <span key={n} className="nav-av">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/kols/roster/${n}.webp`} alt="" />
+          <img src={`/kols/nav/${n}.webp`} alt="" />
         </span>
       ))}
     </span>

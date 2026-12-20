@@ -142,6 +142,9 @@ interface DeckCard {
 /** Keyed to the flag, so the hero cannot promise a feature that is off. */
 const HERO_COPY = heroCopy(CREATE_ENABLED);
 
+/** A 1x1 transparent GIF: what a phone loads in place of a hero card it does not show. */
+const BLANK_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 function Hero({ deck }: { deck: DeckCard[] }) {
   const t = useT();
   /**
@@ -332,6 +335,17 @@ function DeckTile({
   const className = `hx-card${centre ? " is-centre" : ""}${far ? " is-far" : ""}`;
   const style = { ["--slot" as string]: slot, ["--abs" as string]: Math.abs(slot) };
 
+  const img = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={card.image}
+      alt={card.caption === undefined ? card.name : `${card.name}, ${card.caption}`}
+      width={600}
+      height={600}
+      fetchPriority="high"
+      decoding="async"
+    />
+  );
   const inner = (
     <span className="hx-card-art">
       {/*
@@ -347,15 +361,21 @@ function DeckTile({
         name rides above the card instead, in the tag below. The alt text is
         the card's name, so the link still says where it goes.
       */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={card.image}
-        alt={card.caption === undefined ? card.name : `${card.name}, ${card.caption}`}
-        width={600}
-        height={600}
-        fetchPriority="high"
-        decoding="async"
-      />
+      {far ? (
+        /*
+          The outer pair is hidden on phones (hero.css, max-width 700px), but a
+          hidden <img> still downloads, and at high priority. On a phone that
+          was the 266 KB animated Wickborn card and another 59 KB fetched first,
+          ahead of the three cards actually on screen (2026-12-20). A blank
+          source for that width means a phone never asks for them.
+        */
+        <picture>
+          <source media="(max-width: 700px)" srcSet={BLANK_PIXEL} />
+          {img}
+        </picture>
+      ) : (
+        img
+      )}
     </span>
   );
   /* Shown above the card on hover; decoration, since the alt text names it. */
