@@ -82,18 +82,12 @@
   color: var(--ink);
 }
 
-/*
- * Five rows and the top of a sixth, which is what says the list scrolls. A
- * holder of a dozen collections gets the same small panel as anybody else.
- */
+/* Three rows at most (`PROMPTED`), so the list never scrolls. */
 .lp-rows {
   --row: 34px;
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: calc(var(--row) * 5.5);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .lp-row {
@@ -114,7 +108,7 @@
   background: var(--paper-3);
 }
 
-/* The scroller clips anything outside it, so the ring goes inside the row. */
+/* Rows touch each other, so the ring goes inside the row. */
 .lp-row:focus-visible {
   outline-offset: -2px;
   border-radius: calc(var(--r-md) - 4px);
@@ -207,8 +201,7 @@
 }
 
 /**
- * Phones: a sheet along the bottom, with rows a finger can hit and one fewer
- * of them, so it never covers the page.
+ * Phones: a sheet along the bottom, with rows a finger can hit.
  */
 @media (max-width: 480px) {
   .lp {
@@ -220,7 +213,6 @@
 
   .lp-rows {
     --row: 40px;
-    max-height: calc(var(--row) * 3.5);
   }
 
   .lp-close {

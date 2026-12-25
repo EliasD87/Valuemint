@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL } from "@/config/contact";
 import { pageMeta } from "@/lib/pageMeta";
 import "@/styles/legal.css";
 
@@ -18,6 +19,7 @@ import "@/styles/legal.css";
  *   - uploads: /api/pin → Filebase, public and permanent
  *   - Trenches eligibility: /api/eligibility → SoDEX
  *   - wallet relay: the WalletConnect connector in config/wagmi.ts
+ *   - support email: the inbox in config/contact.ts, held by our email provider
  *   - device storage: grep for localStorage / sessionStorage / browserCache
  *
  * Our infrastructure vendors are never named on the page (owner, 2026-12-09):
@@ -40,7 +42,7 @@ export const metadata = pageMeta({
   path: "/privacy",
 });
 
-const UPDATED = "9 December 2026";
+const UPDATED = "25 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -66,8 +68,8 @@ export default function PrivacyPage() {
             blockchain works, not because of anything we publish.
           </li>
           <li>
-            The only details about you that we store are the ones you send us in an application
-            form.
+            The only details about you that we store are the ones you send us, in an application
+            form or an email.
           </li>
           <li>Visits are counted without cookies and without your wallet address.</li>
         </ul>
@@ -120,6 +122,12 @@ export default function PrivacyPage() {
           database.
         </p>
 
+        <h3>When you email us</h3>
+        <p>
+          If you write to our support address, we receive your email address and whatever you put
+          in the message. We use them only to answer you and sort out the problem.
+        </p>
+
         <h3>When you create a collection</h3>
         <p>
           Artwork and collection details you upload are published to public, decentralised
@@ -148,7 +156,9 @@ export default function PrivacyPage() {
         <ul>
           <li>We don&rsquo;t sell or rent data to anyone.</li>
           <li>We don&rsquo;t show ads or use advertising or cross-site trackers.</li>
-          <li>We don&rsquo;t ask for your name, email address, phone number or ID.</li>
+          <li>
+            We don&rsquo;t ask for your name, email address, phone number or ID to use the site.
+          </li>
         </ul>
 
         <h2>Who else handles data</h2>
@@ -156,8 +166,8 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>Our hosting providers</strong>: running our servers, our database (the order
-            book, the activity history and applications) and the storage that holds the artwork
-            creators upload
+            book, the activity history and applications), our support inbox and the storage that
+            holds the artwork creators upload
           </li>
           <li>
             <strong>Reown (WalletConnect)</strong>: connecting wallet apps, only if you connect
@@ -183,6 +193,10 @@ export default function PrivacyPage() {
             for is running, or sooner if you ask us to delete yours.
           </li>
           <li>
+            Support emails: for as long as we need them to help you, or sooner if you ask us to
+            delete them.
+          </li>
+          <li>
             Orders: while they can still be filled, and afterwards as part of the
             marketplace&rsquo;s trading history.
           </li>
@@ -197,7 +211,8 @@ export default function PrivacyPage() {
         <p>
           You can browse the whole site without connecting a wallet. You can clear what the site
           keeps on your device at any time. You can ask us for a copy of what we hold about you,
-          or to correct or delete it; in practice that means your application, if you sent one.
+          or to correct or delete it; in practice that means an application or an email, if you
+          sent one.
           We cannot change or delete anything recorded on the blockchain or in public storage.
         </p>
         <p>
@@ -217,7 +232,9 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          For questions or requests about your data, message{" "}
+          For questions or requests about your data, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, or
+          message{" "}
           <a href="https://x.com/valuemintNFT" target="_blank" rel="noreferrer noopener">
             @valuemintNFT on X
           </a>

@@ -11,7 +11,6 @@ import { HOLDINGS_FOCUS_EVENT, holdingsAnchor } from "@/lib/anchors";
 import { formatCount } from "@/lib/format";
 import { Art } from "@/components/Art";
 import { bundledArtworkFor, cachedArtwork, soleArtworkFor, thumbnailFor } from "@/config/covers";
-import { verifiedAs } from "@/config/verified";
 import { VerifiedMark } from "@/components/VerifiedMark";
 import { useT } from "@/lib/i18n";
 import "./ListPrompt.css";
@@ -31,6 +30,17 @@ import "./ListPrompt.css";
  * of whatever page somebody was reading is how a seller loses a transaction.
  * One implementation of that flow, in one place, reached deliberately.
  */
+
+/**
+ * The only collections the panel mentions, in the order it shows them (owner,
+ * 2026-12-25). It used to list everything held, which for a collector was a
+ * scrolling list in the corner of the home page. The portfolio still shows all.
+ */
+const PROMPTED: readonly string[] = [
+  "0x5fadc59297e86acea20bff519aea0f9651cdc90b", // ValueChain Genesis
+  "0x371c4f7f68be3e558b89cc1f0fb113851c76e750", // SoDEX Blind Box
+  "0xcd30d4bcaa99e556b70a2c4bdfc4050d26e48d30", // Cybereator
+];
 
 /** One collection's unlisted holdings. */
 interface Group {
@@ -103,6 +113,7 @@ export function ListPrompt() {
     for (const t of tokens) {
       if (t.listing !== undefined) continue;
       const key = t.collection.toLowerCase();
+      if (!PROMPTED.includes(key)) continue;
       const group = by.get(key) ?? {
         address: t.collection,
         name: t.collectionName,
@@ -119,21 +130,7 @@ export function ListPrompt() {
       by.set(key, group);
     }
 
-    /**
-     * Most pieces first, except that what this marketplace vouches for itself
-     * goes above all of it.
-     *
-     * The `mint` tone in config/verified.ts decides this, so no address is
-     * named here. Only that tone floats;
-     * `publisher` collections stay in the count order with everything else,
-     * because otherwise a single piece of a verified collection would outrank
-     * five of an unverified one, which reads as a ranking of the collections
-     * rather than of what the reader holds.
-     */
-    const first = (g: Group) => (verifiedAs(g.address)?.tone === "mint" ? 0 : 1);
-    return [...by.values()].sort(
-      (a, b) => first(a) - first(b) || b.items.length - a.items.length,
-    );
+    return PROMPTED.flatMap((a) => by.get(a) ?? []);
   }, [tokens]);
 
   const signature = address === undefined ? "" : signatureOf(address, groups);

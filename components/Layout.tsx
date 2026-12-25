@@ -15,6 +15,7 @@ import { SodexLogo } from "./SodexLogo";
 import { GuideWelcome } from "./GuideWelcome";
 import { NavIcon, type NavIconName } from "./NavIcon";
 import { NavProgress } from "./NavProgress";
+import { SUPPORT_EMAIL } from "@/config/contact";
 import { deployment } from "@/config/contracts";
 import { SEAPORT } from "@/config/seaport";
 import "./Layout.css";
@@ -403,6 +404,9 @@ export function Layout({ children }: { children: ReactNode }) {
               className="footer-statement"
               text={t("The marketplace for everything minted on ValueChain.")}
             />
+            <p className="footer-help">
+              {t("Need help?")} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+            </p>
           </div>
 
           {/*

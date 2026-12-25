@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL } from "@/config/contact";
 import { pageMeta } from "@/lib/pageMeta";
 import { FEE_BPS } from "@/lib/seaport";
 import "@/styles/legal.css";
@@ -18,8 +19,8 @@ import "@/styles/legal.css";
  *   - offers are WSOSO only, and the order shapes are lib/seaport.ts's.
  *
  * Deliberately absent, because they are the owner's decisions and not facts
- * in the code: the operator's legal name, a governing law and jurisdiction,
- * and a contact email. See the note in the hand-over.
+ * in the code: the operator's legal name, and a governing law and jurisdiction.
+ * See the note in the hand-over.
  */
 
 export const metadata = pageMeta({
@@ -29,7 +30,7 @@ export const metadata = pageMeta({
   path: "/terms",
 });
 
-const UPDATED = "9 December 2026";
+const UPDATED = "25 December 2026";
 
 /** 250 basis points → "2.5%". */
 const FEE_PERCENT = `${Number(FEE_BPS) / 100}%`;
@@ -157,10 +158,8 @@ export default function TermsPage() {
 
         <h2>9. Reporting infringement</h2>
         <p>
-          If something on ValueMint uses your work without permission, message{" "}
-          <a href="https://x.com/valuemintNFT" target="_blank" rel="noreferrer noopener">
-            @valuemintNFT on X
-          </a>{" "}
+          If something on ValueMint uses your work without permission, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>{" "}
           with a link to it, what it copies, and how we can confirm the work is yours. We review
           every report and may hide the item while we do.
         </p>
@@ -223,6 +222,7 @@ export default function TermsPage() {
         <h2>17. Contact</h2>
         <p>
           Questions about these terms go to{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, or to{" "}
           <a href="https://x.com/valuemintNFT" target="_blank" rel="noreferrer noopener">
             @valuemintNFT on X
           </a>
