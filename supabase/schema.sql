@@ -171,6 +171,20 @@ create or replace view live_orders as
     and (o.end_time = 0 or o.end_time > extract(epoch from now()))
     and (c.voided_after_block is null or o.block_number >= c.voided_after_block);
 
+-- Live orders, numbered within each wallet, newest first.
+--
+-- /api/index/orders sorts by maker_rank and keeps 2,000: every wallet's newest
+-- order comes before anybody's second, so a flood of junk orders from one
+-- wallet cannot push out the real ones. lib/orderFeed.ts reads it, and
+-- lib/orderBook.ts applies the same rule on the chain-scan path.
+create or replace view fair_live_orders as
+  select l.order_hash, l.params, l.block_number,
+         row_number() over (
+           partition by l.offerer
+           order by l.block_number desc, l.order_hash
+         ) as maker_rank
+  from live_orders l;
+
 -- Live listings, safe to serialise.
 --
 -- Two price columns, and the reason is a bug this schema already shipped once.
@@ -310,7 +324,7 @@ alter table floor_history enable row level security;
 
 revoke all on index_cursor, orders, counters, events, floor_history
   from anon, authenticated;
-revoke all on live_orders, listings_public, offers_public, collection_floors,
+revoke all on live_orders, fair_live_orders, listings_public, offers_public, collection_floors,
   floor_history_public
   from anon, authenticated;
 

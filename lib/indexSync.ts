@@ -27,7 +27,7 @@ import {
   orderRows,
   type JsonOrderParameters,
 } from "@/lib/indexRows";
-import { patch, select, selectAll, upsert } from "@/lib/supabase";
+import { patch, select, selectAll, upsert, upsertIsolating, type Quarantined } from "@/lib/supabase";
 
 /**
  * Reading the chain into the index.
@@ -122,6 +122,8 @@ export interface SyncResult {
   cancelled: number;
   /** Collections whose floor was recorded this run. 0 before the table exists. */
   floors: number;
+  /** Rows the database refused and this run stepped past. Each is logged; not 0 means look. */
+  quarantined: number;
   /** False when the run hit `MAX_BLOCKS_PER_RUN` and there is more to read. */
   done: boolean;
   ms: number;
@@ -483,6 +485,7 @@ export async function syncSeaport(client: PublicClient = indexClient()): Promise
       filled: 0,
       cancelled: 0,
       floors: idleFloors,
+      quarantined: 0,
       done: true,
       ms: Date.now() - started,
     };
@@ -535,9 +538,13 @@ export async function syncSeaport(client: PublicClient = indexClient()): Promise
     ...eventRows("cancelled", cancelled, resolve),
   ];
 
-  await upsert("orders", orders, "order_hash");
-  await upsert("counters", voided, "offerer");
-  await upsert("events", history, "tx_hash,log_index");
+  /** One unstorable row is stepped past and logged, never allowed to stop the index (see `upsertIsolating`). */
+  const refused: Quarantined[] = [
+    ...(await upsertIsolating("orders", orders, "order_hash", (r) => `orders ${r.order_hash}`)),
+    ...(await upsertIsolating("counters", voided, "offerer", (r) => `counters ${r.offerer}`)),
+    ...(await upsertIsolating("events", history, "tx_hash,log_index", (r) => `events ${r.tx_hash}#${r.log_index}`)),
+  ];
+  for (const q of refused) console.error(`[index] skipped ${q.row}: ${q.reason}`);
 
   const filledCount = await markStatus(hashesOf(fulfilled), "filled");
   const cancelledCount = await markStatus(hashesOf(cancelled), "cancelled");
@@ -577,6 +584,7 @@ export async function syncSeaport(client: PublicClient = indexClient()): Promise
     to: Number(to),
     head: Number(head),
     floors,
+    quarantined: refused.length,
     orders: orders.length,
     counters: voided.length,
     events: history.length,

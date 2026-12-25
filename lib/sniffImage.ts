@@ -109,3 +109,9 @@ export function sniffImage(bytes: Uint8Array): SniffedType | undefined {
  */
 export const SVG_REFUSAL =
   "SVG artwork isn't accepted, because an SVG can carry scripts and what gets pinned is permanent. Export it as PNG or WebP and upload that.";
+
+/** A picture made of pixels: one of the formats above, and not SVG. */
+export function isRaster(bytes: Uint8Array): boolean {
+  const type = sniffImage(bytes);
+  return type !== undefined && type !== "image/svg+xml";
+}

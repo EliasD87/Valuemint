@@ -165,6 +165,58 @@ export async function upsert<T extends object>(
   return rows.length;
 }
 
+/** A row the database refused on its content, and what it said. */
+export interface Quarantined {
+  row: string;
+  reason: string;
+}
+
+/**
+ * Is this refusal about the rows themselves?
+ *
+ * Decided by Postgres's own error class, not the HTTP status: 22 is a value it
+ * cannot hold, 23 a broken constraint, and 413 means too much in one request.
+ * PostgREST also answers 400 for a column missing from the schema, and reading
+ * that as "a bad row" would skip every row and move the cursor past them.
+ */
+const isRowFault = (err: unknown): err is SupabaseError =>
+  err instanceof SupabaseError && (err.status === 413 || /"code"\s*:\s*"2[23][0-9A-Z]{3}"/.test(err.detail));
+
+/**
+ * `upsert`, except that one row the database refuses cannot sink the rest.
+ *
+ * The index is written from chain events anyone can author. Written plainly,
+ * one unstorable row failed the whole batch before the cursor moved, and every
+ * later sync met it again, so indexing stopped for good.
+ *
+ * On a row fault the batch is halved and each half retried, down to the
+ * offending rows, which are returned rather than written. Anything else (an
+ * outage, a timeout, a bad key) is thrown as before, so the cursor never moves
+ * past work that was not done. Rewriting a half that already landed is
+ * harmless: this is an upsert.
+ */
+export async function upsertIsolating<T extends object>(
+  table: string,
+  rows: readonly T[],
+  onConflict: string,
+  label: (row: T) => string,
+): Promise<Quarantined[]> {
+  if (rows.length === 0) return [];
+  try {
+    await upsert(table, rows, onConflict);
+    return [];
+  } catch (err) {
+    if (!isRowFault(err)) throw err;
+    if (rows.length === 1) return [{ row: label(rows[0]!), reason: err.detail.slice(0, 200) }];
+
+    const mid = Math.ceil(rows.length / 2);
+    return [
+      ...(await upsertIsolating(table, rows.slice(0, mid), onConflict, label)),
+      ...(await upsertIsolating(table, rows.slice(mid), onConflict, label)),
+    ];
+  }
+}
+
 /**
  * Read rows. `query` is a PostgREST query string, e.g.
  * `listings_public?collection=eq.0x…&order=price_wei.asc&limit=60`.

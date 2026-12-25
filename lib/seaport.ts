@@ -544,6 +544,19 @@ const MAX_CONSIDERATION_ITEMS = 5;
  */
 export const ACCEPTED_BID_CURRENCY: Address = deployment.wsoso as Address;
 
+/**
+ * The latest start or end time an order may carry: 2100-01-01T00:00:00Z.
+ *
+ * Seaport's times are uint256 and `validate()` accepts any of them. The index
+ * keeps times in Postgres `bigint`, so an order ending at 2^256 - 1 was refused
+ * by the database, the sync failed before its cursor moved, and every later
+ * sync met the same order again: one cheap transaction stopped all indexing.
+ *
+ * A fixed date rather than "now + N days", so an order that passes once always
+ * passes. Every order this app builds ends within months.
+ */
+export const MAX_ORDER_TIMESTAMP = 4_102_444_800n;
+
 export type UnsafeReason =
   | "offer-must-be-one-item"
   | "offer-item-type-unsupported"
@@ -557,6 +570,8 @@ export type UnsafeReason =
   | "order-names-a-zone"
   | "order-type-unsupported"
   | "order-never-expires"
+  /** A start or end time past MAX_ORDER_TIMESTAMP. See there. */
+  | "order-time-out-of-range"
   /**
    * Not returned by `unsafeReason`, and deliberately kept.
    *
@@ -637,6 +652,7 @@ export function unsafeReason(p: OrderParameters): UnsafeReason | undefined {
     return "order-type-unsupported";
   }
   if (p.endTime === 0n) return "order-never-expires";
+  if (p.startTime > MAX_ORDER_TIMESTAMP || p.endTime > MAX_ORDER_TIMESTAMP) return "order-time-out-of-range";
 
   /**
    * The declared consideration count must match the array.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zeroAddress, parseEther } from "viem";
-import { unfillableReason, ACCEPTED_BID_CURRENCY, FEE_BPS, FEE_RECIPIENT, ItemType, ORDER_BOOK_WINDOW_BLOCKS, OrderType, buildListing, buildOffer, fulfillerOutlay, isExpired, LISTINGS_PER_TX, listingIsFillable, lotPrice, planBulkListing, resolveFillable, offerIsFillable, orderBookFloor, readFulfilment, readOrder, splitFee, toComponents, type OrderParameters, unitPrice, unsafeReason } from "./seaport";
+import { unfillableReason, ACCEPTED_BID_CURRENCY, FEE_BPS, FEE_RECIPIENT, ItemType, ORDER_BOOK_WINDOW_BLOCKS, OrderType, buildListing, buildOffer, fulfillerOutlay, isExpired, LISTINGS_PER_TX, listingIsFillable, lotPrice, planBulkListing, resolveFillable, offerIsFillable, orderBookFloor, readFulfilment, readOrder, splitFee, toComponents, type OrderParameters, unitPrice, unsafeReason, MAX_ORDER_TIMESTAMP } from "./seaport";
 import { deployment } from "@/config/contracts";
 
 /**
@@ -416,6 +416,20 @@ describe("unsafeReason — hostile order shapes", () => {
   it("refuses an order that never expires", () => {
     expect(unsafeReason({ ...listing(), endTime: 0n })).toBe("order-never-expires");
     expect(unsafeReason({ ...offer(), endTime: 0n })).toBe("order-never-expires");
+  });
+
+  /**
+   * `validate()` accepts any uint256 time. One ending at 2^256 - 1 passed every
+   * other check and stopped the index, whose columns are Postgres `bigint`.
+   */
+  it("refuses a time the index could not store", () => {
+    for (const t of [2n ** 256n - 1n, 2n ** 63n, MAX_ORDER_TIMESTAMP + 1n]) {
+      expect(unsafeReason({ ...listing(), endTime: t })).toBe("order-time-out-of-range");
+      expect(unsafeReason({ ...offer(), endTime: t })).toBe("order-time-out-of-range");
+      expect(unsafeReason({ ...listing(), startTime: t })).toBe("order-time-out-of-range");
+    }
+    expect(unsafeReason({ ...listing(), endTime: MAX_ORDER_TIMESTAMP })).toBeUndefined();
+    expect(MAX_ORDER_TIMESTAMP).toBeLessThan(BigInt(Number.MAX_SAFE_INTEGER));
   });
 
   /**

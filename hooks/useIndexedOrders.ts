@@ -1,7 +1,9 @@
 "use client";
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Hex } from "viem";
+import { useAccount } from "wagmi";
 import { decodeParams, type JsonOrderParameters } from "@/lib/indexRows";
 import { indexLagMs } from "@/lib/indexLag";
 import { readOrder, type OrderParameters, type ReadOrder } from "@/lib/seaport";
@@ -53,6 +55,8 @@ export interface IndexedBook {
    * replace them as they land (lib/orderChecks.ts).
    */
   checks?: ServerChecks;
+  /** The index held more live orders than it sent. */
+  truncated: boolean;
 }
 
 interface Payload {
@@ -62,6 +66,35 @@ interface Payload {
   indexedAt: string | null;
   servedAt?: string;
   checks?: WireChecks;
+  /** More live orders exist than the feed carries. */
+  truncated?: boolean;
+}
+
+/**
+ * The index's rows, decoded and re-read here rather than trusted as sent.
+ * `readOrder` is the one door an order comes through on every path in this app:
+ * it is what refuses a bundle, a foreign currency, or a consideration that pays
+ * a stranger. An index that skipped it would be a second, laxer door.
+ */
+function toCandidates(orders: Payload["orders"]): IndexedCandidate[] {
+  return orders.flatMap((order) => {
+    let params: OrderParameters;
+    try {
+      params = decodeParams(order.params);
+    } catch {
+      return []; // A row that will not decode is a row this build cannot price.
+    }
+    const read = readOrder(params);
+    if (read === undefined) return [];
+    return [{ hash: order.hash as Hex, params, blockNumber: BigInt(order.blockNumber), read }];
+  });
+}
+
+/** One wallet's own live orders. */
+async function fetchOwn(maker: string): Promise<IndexedCandidate[]> {
+  const response = await fetch(`/api/index/orders?maker=${maker}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`own orders: ${response.status}`);
+  return toCandidates(((await response.json()) as Pick<Payload, "orders">).orders);
 }
 
 /**
@@ -89,31 +122,7 @@ async function fetchBook(): Promise<IndexedBook | null> {
     return null;
   }
 
-  const candidates: IndexedCandidate[] = [];
-  for (const order of payload.orders) {
-    /**
-     * Decoded and re-read here rather than trusted as sent. `readOrder` is the
-     * one door an order comes through on every path in this app — it is what
-     * refuses a bundle, a foreign currency, or a consideration that pays a
-     * stranger. An index that skipped it would be a second, laxer door.
-     */
-    let params: OrderParameters;
-    try {
-      params = decodeParams(order.params);
-    } catch {
-      continue; // A row that will not decode is a row this build cannot price.
-    }
-
-    const read = readOrder(params);
-    if (read === undefined) continue;
-
-    candidates.push({
-      hash: order.hash as Hex,
-      params,
-      blockNumber: BigInt(order.blockNumber),
-      read,
-    });
-  }
+  const candidates = toCandidates(payload.orders);
 
   const voidedAfter = new Map<string, bigint>();
   for (const c of payload.counters) {
@@ -125,7 +134,10 @@ async function fetchBook(): Promise<IndexedBook | null> {
     console.info(`[order book] index: ${candidates.length} candidates`);
   }
   const checks = decodeChecks(payload.checks);
-  return checks === undefined ? { candidates, voidedAfter } : { candidates, voidedAfter, checks };
+  const truncated = payload.truncated === true;
+  return checks === undefined
+    ? { candidates, voidedAfter, truncated }
+    : { candidates, voidedAfter, truncated, checks };
 }
 
 export function useIndexedOrders(enabled = true) {
@@ -148,8 +160,30 @@ export function useIndexedOrders(enabled = true) {
     queryFn: fetchBook,
   });
 
+  /**
+   * The connected wallet's own orders, only when the shared feed had to leave
+   * some out, so nobody loses sight of their own listings or bids in a flood.
+   * On an ordinary day this asks for nothing. An addition, not a dependency:
+   * if it fails, the shared feed still stands.
+   */
+  const maker = useAccount().address?.toLowerCase();
+  const { data: own } = useQuery({
+    queryKey: ["indexed-orders", "own", maker],
+    enabled: enabled && maker !== undefined && data?.truncated === true,
+    refetchInterval: 60_000,
+    retry: 1,
+    queryFn: () => fetchOwn(maker!),
+  });
+
+  const book = useMemo(() => {
+    if (data === undefined || data === null || !data.truncated || own === undefined) return data ?? undefined;
+    const known = new Set(data.candidates.map((c) => c.hash.toLowerCase()));
+    const missing = own.filter((c) => !known.has(c.hash.toLowerCase()));
+    return missing.length === 0 ? data : { ...data, candidates: [...data.candidates, ...missing] };
+  }, [data, own]);
+
   return {
-    book: data ?? undefined,
+    book,
     isLoading,
     /** True once we know the index cannot answer: unset, down, or too stale. */
     unavailable: isError || data === null,

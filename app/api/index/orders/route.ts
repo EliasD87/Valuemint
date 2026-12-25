@@ -1,11 +1,12 @@
 import { NextResponse, after } from "next/server";
 import { indexConfigured, select, selectAll } from "@/lib/supabase";
+import { fairOrders, ownOrders, type OrderRowOut } from "@/lib/orderFeed";
 import { CURSOR, indexClient } from "@/lib/indexSync";
 import { healIfCold } from "@/lib/indexHeal";
-import { decodeParams, type JsonOrderParameters } from "@/lib/indexRows";
+import { decodeParams } from "@/lib/indexRows";
 import { checkOrders, type CheckTarget, type WireChecks } from "@/lib/orderChecks";
 import { readOrder } from "@/lib/seaport";
-import type { Hex } from "viem";
+import { isAddress, type Hex } from "viem";
 
 /**
  * The order book, without making the visitor scan for it.
@@ -32,16 +33,6 @@ import type { Hex } from "viem";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/**
- * The most orders one response may carry.
- *
- * `validate()` is permissionless and costs a fraction of a cent here, so the
- * set is attacker-controlled — the same reasoning as `MAX_CANDIDATE_ORDERS` in
- * `useSeaportOrders`, and deliberately the same number. Capping here as well
- * means a flood costs bandwidth rather than being paid for twice.
- */
-const MAX_ORDERS = 2_000;
 
 /**
  * How long the chain gets to answer before the book goes out without its
@@ -82,11 +73,8 @@ async function checksFor(rows: OrderRowOut[]): Promise<WireChecks | undefined> {
   }
 }
 
-interface OrderRowOut {
-  order_hash: string;
-  params: JsonOrderParameters;
-  block_number: number;
-}
+const wire = (rows: OrderRowOut[]) =>
+  rows.map((o) => ({ hash: o.order_hash, params: o.params, blockNumber: o.block_number }));
 
 interface CounterRowOut {
   offerer: string;
@@ -98,7 +86,7 @@ interface CursorRowOut {
   updated_at: string;
 }
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   /**
    * Not an error. A build with no index reads the chain, which is what the
    * site did before this route existed and what it will do again the moment
@@ -110,17 +98,32 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ error: "index not configured" }, { status: 503 });
   }
 
+  /**
+   * `?maker=0x…`: one wallet's own live orders, whatever the shared feed had
+   * room for. The page asks only when that feed says it was cut, so a flood can
+   * never hide a person's listings from them, or their bids from the WSOSO
+   * allowance sum `useOwnOfferExposure` builds out of them.
+   */
+  const maker = new URL(request.url).searchParams.get("maker");
+  if (maker !== null) {
+    if (!isAddress(maker, { strict: false })) {
+      return NextResponse.json({ error: "maker must be an address" }, { status: 400 });
+    }
+    try {
+      const own = await ownOrders(maker);
+      return NextResponse.json(
+        { orders: wire(own.rows), truncated: own.truncated },
+        { headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" } },
+      );
+    } catch (err) {
+      console.error("[index] own orders failed", err);
+      return NextResponse.json({ error: "index unavailable" }, { status: 502 });
+    }
+  }
+
   try {
-    const [orders, counters, cursor] = await Promise.all([
-      /**
-       * Paged, because PostgREST silently caps a response at 1,000 rows
-       * whatever `limit` says — so this cap was the server's, not ours, and
-       * the market would have quietly stopped showing orders past a thousand.
-       */
-      selectAll<OrderRowOut>(
-        `orders?select=order_hash,params,block_number&status=eq.open` +
-          `&order=block_number.desc`,
-      ).then((rows) => rows.slice(0, MAX_ORDERS)),
+    const [{ rows: orders, truncated }, counters, cursor] = await Promise.all([
+      fairOrders(),
       selectAll<CounterRowOut>(`counters?select=offerer,voided_after_block`),
       select<CursorRowOut>(`index_cursor?name=eq.${CURSOR}&select=last_block,updated_at&limit=1`),
     ]);
@@ -145,11 +148,9 @@ export async function GET(): Promise<NextResponse> {
 
     return NextResponse.json(
       {
-        orders: orders.map((o) => ({
-          hash: o.order_hash,
-          params: o.params,
-          blockNumber: o.block_number,
-        })),
+        orders: wire(orders),
+        /** More live orders exist than are here, so a wallet should ask for its own. */
+        truncated,
         counters: counters.map((c) => ({
           offerer: c.offerer,
           blockNumber: c.voided_after_block,

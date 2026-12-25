@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseEther, zeroAddress } from "viem";
-import { capCandidates, MAX_CANDIDATE_ORDERS, MAX_ORDERS_PER_OFFERER } from "./orderBook";
+import { capCandidates, fairSelection, MAX_CANDIDATE_ORDERS } from "./orderBook";
 import type { ReadOrder } from "./seaport";
 
 /**
@@ -8,7 +8,7 @@ import type { ReadOrder } from "./seaport";
  *
  * `validate()` is permissionless and costs a fraction of a cent on this chain,
  * and `validate(Order[])` takes an array — so one cheap transaction can publish
- * thousands of shaped-but-worthless orders. Without a per-offerer quota those
+ * thousands of shaped-but-worthless orders. Kept newest first, those
  * evict every genuine listing on the chain from every visitor's page, and with
  * a bidder's own bids evicted, `useOwnOfferExposure` reports zero exposure and
  * the next `allow()` silently revokes the cover for bids already on chain.
@@ -55,18 +55,38 @@ describe("capCandidates", () => {
    * The flood displaces itself rather than everyone: a spammer buries their own
    * orders, not the genuine listing published an hour earlier.
    */
-  it("bounds one offerer to its quota, whatever it publishes", () => {
-    const spam = Array.from({ length: 1_000 }, (_, i) => candidate(addr(1), BigInt(1_000 + i)));
+  it("keeps an older genuine order through one wallet's flood", () => {
+    const spam = Array.from({ length: 5_000 }, (_, i) => candidate(addr(1), BigInt(1_000 + i)));
     const genuine = candidate(addr(2), 1n); // older than every one of them
 
     const kept = capCandidates([...spam, genuine]);
 
-    expect(kept.filter((c) => c.read.maker === addr(1))).toHaveLength(MAX_ORDERS_PER_OFFERER);
+    expect(kept).toHaveLength(MAX_CANDIDATE_ORDERS);
     expect(kept).toContain(genuine);
   });
 
+  /** The old quota let ten wallets of 200 fill every place. */
+  it("keeps it through a flood from many wallets too", () => {
+    const spam = Array.from({ length: 6_000 }, (_, i) => candidate(addr(100 + (i % 50)), BigInt(1_000 + i)));
+    const genuine = candidate(addr(2), 1n);
+    expect(capCandidates([...spam, genuine])).toContain(genuine);
+  });
+
+  /** A real seller had 332 live on 2026-12-23. The old quota of 200 hid 132 of them. */
+  it("shows a large seller's every listing when there is room", () => {
+    const seller = Array.from({ length: 332 }, (_, i) => candidate(addr(1), BigInt(i)));
+    expect(capCandidates(seller)).toHaveLength(332);
+  });
+
+  it("gives every wallet a turn before anyone a second", () => {
+    const all = Array.from({ length: 2_500 }, (_, m) => [
+      candidate(addr(m), BigInt(m * 2 + 1)),
+      candidate(addr(m), BigInt(m * 2)),
+    ]).flat();
+    expect(new Set(capCandidates(all).map((c) => c.read.maker)).size).toBe(MAX_CANDIDATE_ORDERS);
+  });
+
   it("never returns more than the global cap", () => {
-    /** Enough distinct offerers that the per-offerer quota is not what binds. */
     const all = Array.from({ length: 3_000 }, (_, i) =>
       candidate(addr(i % 500), BigInt(i)),
     );
@@ -86,16 +106,14 @@ describe("capCandidates", () => {
     warn.mockRestore();
   });
 
-  /** Addresses differing only in case are one offerer, or the quota is free to bypass. */
+  /** Addresses differing only in case are one wallet, or it would take two turns. */
   it("treats a maker's address case-insensitively", () => {
-    const lower = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const upper = "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-
-    const mixed = Array.from({ length: 400 }, (_, i) =>
-      candidate(i % 2 === 0 ? lower : upper, BigInt(i)),
-    );
-
-    expect(capCandidates(mixed)).toHaveLength(MAX_ORDERS_PER_OFFERER);
+    const rows = [
+      { by: "0xAA", at: 9n },
+      { by: "0xaa", at: 8n },
+      { by: "0xbb", at: 1n },
+    ];
+    expect(fairSelection(rows, (r) => r.by, (r) => r.at, 2).map((r) => r.at)).toEqual([9n, 1n]);
   });
 
   it("does not mutate what it is given", () => {

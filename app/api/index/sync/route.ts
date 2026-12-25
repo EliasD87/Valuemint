@@ -165,6 +165,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     counters: passes.reduce((n, p) => n + p.counters, 0),
     filled: passes.reduce((n, p) => n + p.filled, 0),
     cancelled: passes.reduce((n, p) => n + p.cancelled, 0),
+    quarantined: passes.reduce((n, p) => n + p.quarantined, 0),
     ms: Date.now() - started,
   });
 }

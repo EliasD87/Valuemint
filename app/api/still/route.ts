@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
+import { sharp } from "@/lib/safeSharp";
 import { metadataFetchAllowed } from "@/lib/media";
+import { isRaster } from "@/lib/sniffImage";
 
 /**
  * A small, still thumbnail of collection artwork.
@@ -135,6 +136,17 @@ export async function GET(request: Request) {
     if (source.byteLength > MAX_SOURCE_BYTES) return NextResponse.redirect(src, 302);
 
     /**
+     * Pictures only, decided by the bytes and before any decoder sees them.
+     *
+     * Anyone can pin a file and pass its URL here, and sharp does read SVG —
+     * through librsvg, which had a memory-corruption flaw (GHSA-wq5f-xc86-pv6w).
+     * This process holds the site's keys, so an SVG goes to the visitor's own
+     * browser instead, which draws it sandboxed inside an <img>.
+     * `lib/safeSharp.ts` switches the SVG loader off as well.
+     */
+    if (!isRaster(source)) return NextResponse.redirect(src, 302);
+
+    /**
      * The middle frame, not the first.
      *
      * Taking frame 0 is the obvious thing and it was wrong here: Cybereator's
@@ -179,7 +191,7 @@ export async function GET(request: Request) {
     });
   } catch {
     /**
-     * Anything sharp cannot read — an SVG, a format it was not built with, a
+     * Anything sharp cannot read — a format it was not built with, a
      * truncated file — still has to appear. The original is served by the
      * browser instead, which is exactly today's behaviour.
      */

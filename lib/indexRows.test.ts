@@ -73,6 +73,12 @@ describe("encodeParams / decodeParams", () => {
 });
 
 describe("orderRow", () => {
+  /** Such a row is refused by the database, and used to stop every sync after it. */
+  it("makes no row from a time the database cannot hold", () => {
+    expect(orderRow(HASH, { ...listing(), endTime: 2n ** 256n - 1n }, 1n, AT)).toBeUndefined();
+    expect(Number.isSafeInteger(orderRow(HASH, listing(), 1n, AT)!.end_time)).toBe(true);
+  });
+
   it("reads a listing the way the site reads it", () => {
     const row = orderRow(HASH, listing(), 14_500_000n, AT);
 
