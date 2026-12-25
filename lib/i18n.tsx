@@ -12,7 +12,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
  * as the page it draws.
  *
  * The choice is the visitor's: a saved one if they made it, otherwise the first
- * of our languages other than English that their browser lists. It lives on
+ * of our languages their browser lists (see `localeFrom`). It lives on
  * their device (localStorage), so URLs, server rendering and the edge cache are
  * unchanged — the server always renders English and the page switches as it
  * hydrates.
@@ -52,11 +52,19 @@ let wanted: Locale | undefined;
 
 const isLocale = (value: unknown): value is Locale => LOCALES.some((l) => l.id === value);
 
-/** The first of our languages other than English in a browser's list, else English. */
+/**
+ * The first of our languages in a browser's list, else English.
+ *
+ * Someone who lists English above Japanese or Portuguese gets English. Chinese
+ * counts wherever it is listed, as it has since 2026-11-10: many Chinese
+ * readers run an English browser with Chinese second.
+ */
 export function localeFrom(languages: readonly unknown[]): Locale {
+  let english = false;
   for (const language of languages) {
     const base = typeof language === "string" ? language.toLowerCase().split("-")[0] : undefined;
-    if (base !== "en" && isLocale(base)) return base;
+    if (base === "en") english = true;
+    else if (isLocale(base) && (!english || base === "zh")) return base;
   }
   return "en";
 }

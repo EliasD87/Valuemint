@@ -34,11 +34,21 @@ describe("the dictionaries", () => {
 });
 
 describe("the language a visitor starts in", () => {
-  it("is the first of ours their browser lists, other than English", () => {
+  it("is the first of ours their browser lists", () => {
     expect(localeFrom(["ja-JP", "en"])).toBe("ja");
-    expect(localeFrom(["en-US", "pt-BR"])).toBe("pt");
+    expect(localeFrom(["de-DE", "pt-BR", "en"])).toBe("pt");
     expect(localeFrom(["pt-PT"])).toBe("pt");
     expect(localeFrom(["zh-TW"])).toBe("zh");
+  });
+
+  it("is English for someone who lists it above Japanese or Portuguese", () => {
+    expect(localeFrom(["en-US", "am", "ja"])).toBe("en");
+    expect(localeFrom(["en-US", "pt-BR"])).toBe("en");
+  });
+
+  it("is Chinese wherever Chinese is listed after English", () => {
+    expect(localeFrom(["en-US", "zh-CN"])).toBe("zh");
+    expect(localeFrom(["en-US", "ja", "zh-CN"])).toBe("zh");
   });
 
   it("is English when none of them is ours", () => {
