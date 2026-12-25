@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { countsForNextDraw } from "@/config/treasureDraw";
+import { countsForNextDraw, TREASURE_DRAW } from "@/config/treasureDraw";
 import { lastSnapshotAt } from "@/lib/drawSchedule";
 import type { DrawWindow } from "@/app/api/draw/route";
 
@@ -29,6 +29,7 @@ export interface NextDraw {
 export function useNextDraw(): NextDraw {
   const { data } = useQuery({
     queryKey: ["next-draw"],
+    enabled: TREASURE_DRAW.enabled,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     retry: 1,

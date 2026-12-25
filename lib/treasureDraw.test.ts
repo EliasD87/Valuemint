@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { countsForNextDraw } from "@/config/treasureDraw";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { countsForNextDraw, TREASURE_DRAW } from "@/config/treasureDraw";
 import { lastSnapshotAt, nextDrawDay, nextSnapshotAt } from "@/lib/drawSchedule";
 
 const BOX = "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750";
@@ -7,6 +7,16 @@ const BOX = "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750";
 describe("countsForNextDraw", () => {
   /* This week's cut-off as read off the chain on 2026-10-28: first box minted after Tue Oct 27 12:00 UTC. */
   const CUT = 116_157n;
+
+  /* The rule is tested as if the draws were running, whatever the site ships with. */
+  const shipped = TREASURE_DRAW.enabled;
+  beforeEach(() => { TREASURE_DRAW.enabled = true; });
+  afterEach(() => { TREASURE_DRAW.enabled = shipped; });
+
+  it("counts nothing once the draws are switched off", () => {
+    TREASURE_DRAW.enabled = false;
+    expect(countsForNextDraw(BOX, CUT, CUT)).toBe(false);
+  });
 
   it("counts the first box minted after the snapshot, and everything after it", () => {
     expect(countsForNextDraw(BOX, CUT, CUT)).toBe(true);

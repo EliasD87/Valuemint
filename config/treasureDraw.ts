@@ -19,11 +19,15 @@
  *
  * If the draws stop or the rule changes, set `enabled` to false: the label is
  * a claim about someone else's rules and must not outlive them.
+ *
+ * Off since 2026-12-25: the owner says the draws no longer apply. That removes
+ * the label, the request behind it, and /market's habit of putting the boxes in
+ * the next draw first.
  */
-export const TREASURE_DRAW = {
-  enabled: true,
+export const TREASURE_DRAW: { enabled: boolean; readonly collection: `0x${string}` } = {
+  enabled: false,
   collection: "0x371c4f7f68be3e558b89cc1f0fb113851c76e750",
-} as const;
+};
 
 /**
  * Whether this box counts in SoDEX's next Treasure Box draw, given this week's

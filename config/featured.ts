@@ -232,12 +232,16 @@ export const FEATURED: FeaturedPiece[] = [
     image: "/featured/valuechain-genesis-luminate.webp",
   },
   {
-    collection: "0xaAb0dC8f2835Ed903b35d2f52FF17c4bc92Bec19",
-    collectionName: "The Trenches",
-    name: "Verdant",
-    tokenId: "4000001",
-    note: "Depth 4",
-    image: "/covers/aab0dc8f-v2-verdant.webp",
+    /*
+      Was the Trenches' Verdant until 2026-12-25 (owner: change it to something
+      else). A still, cropped to the figure from /art/wickborn/golden-cross.webp:
+      the animation is 2.7 MB, far too much for a card this size.
+    */
+    collection: "0x5DbD25366a60bbD07960535760Cf6eef36128404",
+    collectionName: "Wickborn",
+    name: "Golden Cross",
+    tokenId: "11",
+    image: "/featured/wickborn-golden-cross.webp",
   },
 ];
 
