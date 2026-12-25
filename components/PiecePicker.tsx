@@ -9,6 +9,8 @@ export interface PieceChoice {
   id: bigint;
   /** A design or name, shown when it tells pieces apart. */
   note?: string;
+  /** Its picture. Where a caller gives any, every piece is drawn as a tile. */
+  art?: string;
 }
 
 /**
@@ -18,8 +20,9 @@ export interface PieceChoice {
  * a batch offer. The count still makes the starting selection; this is where
  * #123 goes in and #455 comes out. See lib/piecePick.ts.
  *
- * Ids only, no artwork: the pieces here are one level of one collection and
- * mostly share a picture, and a wallet can hold hundreds of them.
+ * Numbers alone for bulk listing, where the pieces are one level of one
+ * collection and mostly share a picture. Selling into an offer passes the
+ * artwork: there the question is which one to part with.
  */
 export function PiecePicker({
   pieces,
@@ -43,10 +46,13 @@ export function PiecePicker({
   const count = pieces.filter((p) => selected.has(pieceKey(p.id))).length;
   const full = count >= cap;
   const ids = pieces.map((p) => p.id);
+  const tiles = pieces.some((p) => p.art !== undefined);
+  /** One to choose: picking another swaps it, rather than asking to unpick the first. */
+  const single = cap === 1;
 
   return (
     <div className="pp" role="group" aria-label={t(label)}>
-      <div className="pp-head">
+      {single ? null : <div className="pp-head">
         <span className="pp-count">
           {withSlot(t("{count} of {total} chosen", { total: pieces.length }), "{count}", <b>{count}</b>)}
           {cap < pieces.length ? <span className="pp-cap">{t(" · up to {cap}", { cap })}</span> : null}
@@ -69,20 +75,28 @@ export function PiecePicker({
             {t("None")}
           </button>
         </span>
-      </div>
-      <div className="pp-grid">
+      </div>}
+      <div className={tiles ? "pp-grid pp-tiles" : "pp-grid"}>
         {pieces.map((p) => {
           const on = selected.has(pieceKey(p.id));
           return (
             <button
               key={pieceKey(p.id)}
               type="button"
-              className={on ? "pp-chip is-on" : "pp-chip"}
+              className={`${tiles ? "pp-tile" : "pp-chip"}${on ? " is-on" : ""}`}
               aria-pressed={on}
-              disabled={disabled || (!on && full)}
-              onClick={() => onChange(togglePiece(selected, p.id, cap))}
+              disabled={disabled || (!on && full && !single)}
+              onClick={() => onChange(single ? new Set([pieceKey(p.id)]) : togglePiece(selected, p.id, cap))}
             >
-              #{p.id.toString()}
+              {tiles ? (
+                <span className="pp-art">
+                  {p.art === undefined || p.art === "" ? null : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.art} alt="" loading="lazy" decoding="async" />
+                  )}
+                </span>
+              ) : null}
+              <span className="pp-id">#{p.id.toString()}</span>
               {p.note !== undefined ? <small>{p.note}</small> : null}
             </button>
           );

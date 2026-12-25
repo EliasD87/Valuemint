@@ -20,7 +20,8 @@ import { useT } from "@/lib/i18n";
  * The initial paint is handled by the inline script in layout.tsx, not here.
  * This component only reports what was already resolved and changes it on
  * click, so it must render the same markup on the server and on first client
- * paint - hence `mounted`, and hence the button being label-less until then.
+ * paint - hence `mounted`, which the label waits for. The icon does not wait:
+ * both are rendered and the stylesheet shows the one for the live palette.
  */
 
 const KEY = "valuemint-theme";
@@ -118,18 +119,15 @@ export function ThemeToggle() {
       aria-label={isDark ? t("Switch to light theme") : t("Switch to dark theme")}
       title={isDark ? t("Light") : t("Dark")}
     >
-      <span className="theme-toggle-track" aria-hidden="true">
-        <span className="theme-toggle-thumb" data-dark={isDark ? "" : undefined}>
-          {isDark ? <Moon /> : <Sun />}
-        </span>
-      </span>
+      <Sun />
+      <Moon />
     </button>
   );
 }
 
 function Sun() {
   return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+    <svg className="theme-sun" aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
       <circle cx="12" cy="12" r="4.2" />
       <path d="M12 2.4v2.1M12 19.5v2.1M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2.4 12h2.1M19.5 12h2.1M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5" />
     </svg>
@@ -138,7 +136,7 @@ function Sun() {
 
 function Moon() {
   return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="theme-moon" aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.6 8.6 0 1 0 10.8 10.8Z" />
     </svg>
   );

@@ -1,185 +1,98 @@
-/* ============================================================== top holders */
+/* ============================================================== top holders
+   The history table (styles/activity.css) with a rank and a bar. */
 
-/*
- * Rows sit inside `.act-list`, which already draws the hairlines. Only the
- * column layout differs, so only that is restated.
- *
- * ## Why these are `.act-list .th-row` and not `.th-row`
- *
- * Every row here is ALSO an `.act-row`, and `.act-row` sets its own five-column
- * template. At one class each the two rules tie, and a tie in CSS goes to
- * whichever stylesheet was applied last — which on this site depends on the
- * route a reader took to get here, because each page's CSS is added as they
- * navigate. Load the collection page directly and this file won; arrive another
- * way and the activity sheet did, every row sized its own columns
- * (`84px 83px 40px 205px 0px`, measured), the bars shrank to 40px and started
- * wherever each address happened to end — six rows, six left edges. Reported
- * from the live site with a screenshot of exactly that.
- *
- * Two classes deep outranks one in any order, so the load order stops
- * mattering. The same goes for the narrow rule below, which ties with the
- * activity sheet's own container query the same way.
- *
- * ## Why the bar and the count are fixed widths
- *
- * `.act-row` is `display: grid` on each `<li>`, so **every row is its own
- * grid** and sizes its own columns. With the count column `auto` and the bar
- * `minmax(3rem, 8rem)`, a row reading "42  53.2%" computed a wider count than
- * one reading "1  1.3%", and the flexible bar absorbed the difference — so the
- * bars began and ended at a different place on every row, and the column that
- * exists to be compared down the page could not be.
- *
- * Fixed widths for both is the whole fix: only the name flexes now, so the bar
- * occupies the same pixels in every row whatever the name or the number does.
- */
-.act-list .th-row {
-  grid-template-columns: 1.5rem minmax(0, 1fr) 8rem 6.5rem;
-}
-
-/* A leaderboard is read down the numbers, so they line up and stay quiet. */
-.th-rank {
-  font-size: var(--step--2);
+.tr-table .th-rank {
+  width: 1px;
+  padding-right: 0.4rem;
   color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .th-who {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.65rem;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--ink);
+  font-weight: 550;
   text-decoration: none;
 }
 
-.th-who:hover {
+.th-who > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.th-who:hover > span:nth-child(2) {
   text-decoration: underline;
 }
 
-/* Your own row, marked the way every other list here marks it. */
-.th-row.is-mine .th-who {
-  font-weight: 700;
-}
-
-/*
- * A contract at the top of a leaderboard is not a collector.
- *
- * A bridge, a vault or an escrow can hold more than anybody and it would be
- * misleading to draw it identically to a person who bought them.
- */
-/* A quiet word after the address, not a bordered uppercase tag — the same
-   reason the activity labels lost their pills. It qualifies the name; it is not
-   a second name beside it. */
 .th-tag {
   flex: none;
-  font-size: var(--step--3);
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--step--2);
+  font-weight: 500;
   color: var(--ink-3);
 }
 
-/*
- * Relative to the leader, not to supply.
- *
- * Against total supply every bar in a large collection is a sliver and the
- * column says nothing. Against the top holder the shape of the distribution is
- * the point: one bar full and nine stubs reads very differently from ten
- * near-equal ones, and that is what somebody opens this tab to see.
- */
+/* A fixed bar, so every row's starts and ends in the same place. */
+.th-share {
+  display: grid;
+  grid-template-columns: 11rem 3.2rem;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-2);
+  text-align: right;
+}
+
 .th-bar {
-  display: block;
-  height: 0.4rem;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 99px;
   background: var(--surface-2);
   overflow: hidden;
 }
 
-.th-bar-fill {
+.th-bar > span {
   display: block;
   height: 100%;
+  /* One piece of four thousand is still a holding. */
+  min-width: 3px;
   border-radius: inherit;
   background: var(--ink-3);
-  /*
-   * A holder of one piece in eighty is 1.3%, which is 1.7px of an 8rem track —
-   * a bar indistinguishable from no bar at all. The floor keeps the smallest
-   * holding visible as a holding. It costs the scale nothing that matters:
-   * anything this size is already "almost none" at a glance.
-   */
-  min-width: 3px;
 }
 
-.th-row.is-mine .th-bar-fill {
+.th-table tbody tr:hover .th-bar {
+  background: var(--line);
+}
+
+.th-count {
+  font-weight: 650;
+}
+
+.th-table .is-mine .th-who {
+  font-weight: 650;
+}
+
+.th-table .is-mine .th-bar > span {
   background: var(--accent);
 }
 
-/*
- * Two columns, each right-aligned, rather than one right-aligned group.
- *
- * Flexed together, "42 53.2%" and "6 7.6%" only agreed on their right edge —
- * the digits started wherever the percentage let them, so the one column a
- * leaderboard is actually read down was ragged. Given a track of its own, the
- * counts line up on their units and the percentages line up on their sign.
- *
- * The count is a bare text node in the markup, which grid treats as an
- * anonymous item and places in the first column exactly as if it were wrapped.
- */
-.th-count {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.9rem;
-  align-items: baseline;
-  gap: 0.4rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.th-count small {
-  font-size: var(--step--3);
-  color: var(--ink-3);
-}
-
-/* The bar is the first thing to go: the count carries the same fact exactly. */
-@container act (max-width: 26rem) {
-  /* Still fixed, not `auto`: the bar is gone here but the counts are read down
-     the column just the same, and `auto` would make them ragged again. */
-  .act-list .th-row {
-    grid-template-columns: 1.5rem minmax(0, 1fr) 6.5rem;
+@container act (max-width: 40rem) {
+  .th-table .th-rank {
+    padding-left: 0;
   }
 
-  .th-bar {
-    display: none;
+  .th-table th:nth-child(2) {
+    padding-left: 0.45rem;
   }
-}
 
-/*
- * Expanded, the list scrolls rather than the panel growing to a hundred rows.
- *
- * This panel sits in the collection page's sidebar beside the grid; left to
- * grow it would be several screens tall and push everything under it out of
- * reach. Roughly a dozen rows is enough to scan and short enough to stay put.
- */
-.th-list.is-expanded {
-  max-height: 26rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
+  .th-table .tr-item {
+    padding-left: 0.45rem;
+  }
 
-.th-more {
-  align-self: start;
-  margin-top: 0.1rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--step--2);
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.th-more:hover {
-  color: var(--ink);
+  .th-table th:nth-child(4) {
+    padding-right: 0;
+  }
 }

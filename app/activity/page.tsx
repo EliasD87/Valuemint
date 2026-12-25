@@ -117,7 +117,7 @@ function ActivityView() {
       {wallet && walletAddress === undefined ? (
         <p className="act-note">{t("Connect a wallet to see what it has traded.")}</p>
       ) : wallet ? (
-        <MyTrades address={walletAddress} title={t("Full history")} full own={own} />
+        <MyTrades address={walletAddress} title={t("Full history")} own={own} />
       ) : (
         <Activity collection={collection} tokenId={tokenId} title={t("Full history")} full />
       )}

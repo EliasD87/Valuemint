@@ -196,3 +196,14 @@
 .uw-result:not(:empty) {
   padding: 0 1.25rem 1rem;
 }
+
+/* Beside a WSOSO balance until its SOSO has arrived (UnwrapProgress). */
+.uw-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}

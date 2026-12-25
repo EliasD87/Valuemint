@@ -36,6 +36,17 @@ const PARALLEL = 8;
 /** History is kept in marks this far apart (~2-3 days of blocks); only blocks after the last mark are read per call. */
 const SETTLE_STEP = 200_000n;
 
+/**
+ * Blocks read again on every call, as the index job does (lib/cybereatorIndex.ts).
+ *
+ * A node can name a new head before it serves that block's logs. Reading each
+ * block once, a server that asked in that moment never asked again: #3997 was
+ * opened at block 18,627,323 and stayed "sealed" there until a restart, so its
+ * holder could not sell it into an "Any opened" offer (2026-12-25). Well under
+ * one chunk, so it is still one request.
+ */
+export const REREAD = 300n;
+
 interface RawLog {
   topics: Hex[];
   data: Hex;
@@ -124,6 +135,12 @@ async function indexedOpenings(): Promise<{ to: bigint; openings: Opening[] } | 
   }
 }
 
+/** Where to resume after having read up to `to`: a little before it, never before the first opening. */
+export function rereadFrom(to: bigint): bigint {
+  const from = to + 1n - REREAD;
+  return from > FROM_BLOCK ? from : FROM_BLOCK;
+}
+
 /**
  * All openings up to `toBlock`. Pass a block a few behind the head: the node
  * refuses a range that ends on a block it has not finished (-32014).
@@ -132,12 +149,12 @@ export function readOpenings(client: PublicClient, toBlock: bigint): Promise<Ope
   pending ??= (async () => {
     try {
       const openings = new Map(known.openings);
-      let from = known.to + 1n;
+      let from = rereadFrom(known.to);
       /* A cold server starts from the index, or failing that the kept history, never from 10 November. */
       const indexed = known.openings.size === 0 ? await indexedOpenings() : undefined;
       if (indexed !== undefined && indexed.to >= FROM_BLOCK) {
         for (const o of indexed.openings) openings.set(o.id.toString(), o);
-        from = indexed.to + 1n;
+        from = rereadFrom(indexed.to);
       } else if (known.openings.size === 0) {
         const settled = (toBlock / SETTLE_STEP) * SETTLE_STEP;
         if (settled > FROM_BLOCK) {

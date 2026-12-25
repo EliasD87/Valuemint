@@ -9,18 +9,17 @@ import "@/styles/global.css";
 /**
  * Type.
  *
- * Bricolage Grotesque for display - a variable grotesque with real character in
- * its wider optical sizes, so headings carry the brand rather than reading as
- * stock UI. Geist for everything else: neutral, excellent at small sizes, and
- * it stays out of the artwork's way.
+ * Geist for everything, headings included: neutral, excellent at small sizes,
+ * and it stays out of the artwork's way. Bricolage Grotesque draws the
+ * ValueMint wordmark and nothing else - it is the logo, not a heading face.
  *
  * Self-hosted through next/font, so there is no request to a font CDN, no
  * layout shift, and no flash of a fallback face.
  */
 
-const display = Bricolage_Grotesque({
+const wordmark = Bricolage_Grotesque({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-wordmark",
   display: "swap",
   axes: ["opsz"],
 });
@@ -93,7 +92,7 @@ try {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${wordmark.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         {/**
          * A raw <script>, and it has to stay one.

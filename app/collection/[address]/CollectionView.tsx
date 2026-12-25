@@ -23,6 +23,7 @@ import { formatCount } from "@/lib/format";
 import { isFilterable } from "@/lib/traitRoles";
 import "@/styles/home.css";
 import "@/styles/collections.css";
+import { ShowMore } from "@/components/ShowMore";
 import { Sortie } from "@/components/Sortie";
 import { Select } from "@/components/Select";
 import { Activity } from "@/components/Activity";
@@ -55,7 +56,7 @@ function MoreOnScroll({ onMore, children }: { onMore: () => void; children: Reac
     return () => io.disconnect();
   }, []);
   return (
-    <div ref={ref} className="coll-more coll-more-scroll">
+    <div ref={ref}>
       {children}
     </div>
   );
@@ -473,6 +474,13 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
     return out;
   }, [tokens, orderedIds, docFilters]);
   const rendered = shown.slice(0, visible);
+
+  /** A few different pictures for the header. The first set found is kept, so sorting never redraws it. */
+  const headerArt = useRef<{ key: string; art: string[] }>({ key: "", art: [] });
+  if (headerArt.current.key !== raw) headerArt.current = { key: raw, art: [] };
+  if (headerArt.current.art.length === 0 && !isLoading) {
+    headerArt.current.art = [...new Set(tokens.flatMap((t) => t.image ?? []))].slice(0, 6);
+  }
   const moreToDraw = shown.length > visible;
 
   if (!valid) {
@@ -540,6 +548,7 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
         {...((name ?? seed?.name) === undefined ? {} : { name: (name ?? seed?.name) as string })}
         {...((symbol ?? seed?.symbol) === undefined ? {} : { symbol: (symbol ?? seed?.symbol) as string })}
         supply={shownSupply}
+        pieces={headerArt.current.art}
         {...(offersOk && collection !== undefined ? { action: <MakeCollectionOffer collection={collection} /> } : {})}
       />
 
@@ -563,8 +572,8 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
         /* Bids on the whole collection or one trait, and the way to place one. */
         <CollectionOffers collection={collection} />
       ) : tab === "activity" ? (
-        /* The page's full width, and more rows than a sidebar could hold. */
-        <Activity collection={collection} limit={25} markBurned />
+        /* The whole history, a page at a time. */
+        <Activity collection={collection} full markBurned />
       ) : tab === "holders" ? (
         <TopHolders collection={collection} supply={supply as bigint | undefined} />
       ) : (
@@ -791,9 +800,13 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
               {/* The next page of this view, drawn as the reader nears the end of this one. */}
               {moreToDraw ? (
                 <MoreOnScroll onMore={() => setVisible((n) => n + PAGE)}>
-                  <button type="button" className="btn" onClick={() => setVisible((n) => n + PAGE)}>
-                    {tr("Show {count} more", { count: Math.min(PAGE, shown.length - visible) })}
-                  </button>
+                  <ShowMore
+                    shown={rendered.length}
+                    /* Every piece there is, not only those read so far. */
+                    total={filtering || isCybereator || supply === undefined ? shown.length : Math.max(shown.length, Number(supply))}
+                    step={Math.min(PAGE, shown.length - visible)}
+                    onMore={() => setVisible((n) => n + PAGE)}
+                  />
                 </MoreOnScroll>
               ) : null}
 
@@ -830,44 +843,41 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                     </p>
                   </div>
                 ) : null
-              ) : supply !== undefined && ids.length > 0 && ids.length < Number(supply) ? (
-                <div className="coll-more">
-                  <p className="coll-more-count">
-                    {/*
-                      Two different sentences, because a filter changes what the
-                      numbers mean. Unfiltered, the grid is the first N of the
-                      collection. Filtered, the grid is what matched *within* the first
-                      N — and saying "12 of 1,001" there would imply the other 989 had
-                      been looked at and rejected, when most of them have not been read
-                      at all. That is the single most misleading thing this line could
-                      do, so it says outright how far the search got.
-                    */}
-                    {filtering ? (
-                      <>
-                        {richText(tr("Searched {searched} of {total} — {matched} match so far"), {
-                          searched: <b>{formatCount(BigInt(ids.length))}</b>,
-                          total: <b>{formatCount(supply as bigint)}</b>,
-                          matched: <b>{formatCount(BigInt(shown.length))}</b>,
-                        })}
-                      </>
-                    ) : (
-                      <>
-                        {tr("Showing")} <b>{formatCount(BigInt(shown.length))}</b> {tr("of")}{" "}
-                        <b>{formatCount(supply as bigint)}</b>
-                      </>
-                    )}
-                  </p>
-                  {ids.length >= effectiveLimit ? (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setLimit((n) => n + PAGE)}
-                      disabled={loadingMore}
-                    >
-                      {loadingMore ? tr("Loading…") : tr("Load {count} more", { count: PAGE })}
-                    </button>
-                  ) : null}
-                </div>
+              ) : !moreToDraw && supply !== undefined && ids.length > 0 && ids.length < Number(supply) ? (
+                /*
+                  Two different sentences, because a filter changes what the
+                  numbers mean. Unfiltered, the grid is the first N of the
+                  collection. Filtered, the grid is what matched *within* the first
+                  N — and saying "12 of 1,001" there would imply the other 989 had
+                  been looked at and rejected, when most of them have not been read
+                  at all, so it says outright how far the search got.
+                */
+                (() => {
+                  const far = filtering
+                    ? richText(tr("Searched {searched} of {total} — {matched} match so far"), {
+                        searched: <b>{formatCount(BigInt(ids.length))}</b>,
+                        total: <b>{formatCount(supply as bigint)}</b>,
+                        matched: <b>{formatCount(BigInt(shown.length))}</b>,
+                      })
+                    : tr("{shown} of {total}", {
+                        shown: shown.length.toLocaleString(),
+                        total: Number(supply).toLocaleString(),
+                      });
+                  return ids.length >= effectiveLimit ? (
+                    <ShowMore
+                      shown={ids.length}
+                      total={Number(supply)}
+                      step={PAGE}
+                      busy={loadingMore}
+                      note={far}
+                      onMore={() => setLimit((n) => n + PAGE)}
+                    />
+                  ) : (
+                    <div className="coll-more">
+                      <p className="coll-more-count">{far}</p>
+                    </div>
+                  );
+                })()
               ) : null}
             </div>
 

@@ -3,109 +3,118 @@
 /* The offers board, the collection page's Offers tab (owner, 2026-11-10):
    standing collection-level bids, one row per trait, and the way to make one.
    The same card as the Activity and Top holders tabs beside it. */
-.co {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 1.15rem 1.25rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-}
-
-.co-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.6rem 1rem;
-}
 .co-title {
   display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
 }
-.co-eyebrow {
-  font-size: var(--step--2);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
+
 .co-sub {
   font-size: var(--step--1);
-  color: var(--ink-2);
+  font-weight: 500;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
-/* One row per trait: what | how many | best, read together on the left, and
-   Accept at the far edge — not the name at one side of a wide page and its
-   price at the other. */
-.co-board {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  /*
-   * One set of columns for every row (owner, 2026-11-10). Each row used to
-   * size its own, so a longer "1 offer · 2 wanted" pushed that row's price
-   * right of the others. The rows are subgrids of this, and `max-content`
-   * sizes a column to its widest entry across all of them.
-   */
-  display: grid;
-  grid-template-columns: minmax(0, 13rem) max-content max-content 1fr;
-  column-gap: 1.75rem;
-}
-.co-row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line);
-  font-variant-numeric: tabular-nums;
-}
 .co-what {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
   gap: 0.45rem;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.co-type {
-  font-size: var(--step--2);
+  color: var(--ink);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+
+.co-type {
+  font-weight: 500;
   color: var(--ink-3);
 }
-.co-what b {
-  font-size: var(--step--1);
-  font-weight: 700;
+
+.co-wants {
+  margin-left: 0.5rem;
+  color: var(--ink-3);
+}
+
+/* How many offers stand behind a row, and the way to see each. */
+.co-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.co-more:hover {
   color: var(--ink);
 }
-.co-count {
-  font-size: var(--step--2);
-  white-space: nowrap;
+
+.co-more:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+.co-more svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--fast);
+}
+
+.co-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The offers behind an opened row, set in from it. */
+.co-each {
+  background: var(--surface-2);
+}
+
+.co-nth {
+  padding-left: 0.9rem;
   color: var(--ink-3);
 }
-/* Right-aligned in its column, so the figures and their unit line up. */
-.co-best {
-  justify-self: end;
+
+.co-table .tr-price .soso-unit {
+  display: inline;
+}
+
+.co-table .co-act {
+  width: 1px;
+  white-space: nowrap;
+}
+
+.co-why {
+  font-size: var(--step--2);
+  color: var(--ink-3);
+}
+
+.co-foot {
+  margin: 0.9rem 0 0;
   font-size: var(--step--1);
-  font-weight: 700;
+  color: var(--ink-3);
 }
-.co-act {
-  display: flex;
-  justify-content: flex-end;
-}
-@media (max-width: 640px) {
-  .co-board {
-    grid-template-columns: minmax(0, 1fr) max-content max-content auto;
-    column-gap: 0.75rem;
+
+@container act (max-width: 40rem) {
+  .co-table .co-act {
+    padding-right: 0;
+  }
+
+  .co-table th:nth-child(4),
+  .co-table td:nth-child(4) {
+    padding-right: 0.75rem;
+  }
+
+  .co-nth {
+    padding-left: 0;
   }
 }
 
@@ -174,45 +183,6 @@
   }
 }
 
-/* Phones: the strip as one compact row, label and summary on the left, the
-   button on the right, rather than a box with the button on a line of its own. */
-@media (max-width: 700px) {
-  .co {
-    gap: 0.5rem;
-    padding: 1rem;
-  }
-
-  .co-head {
-    flex-wrap: nowrap;
-    gap: 0.75rem;
-  }
-
-  .co-title {
-    flex: 1 1 auto;
-  }
-
-  .co-eyebrow {
-    font-size: 0.625rem;
-  }
-
-  .co-sub {
-    font-size: 0.75rem;
-    line-height: 1.4;
-  }
-
-  .co-head > .btn {
-    flex: none;
-  }
-}
-
-/* Take a standing offer: goes to the viewer's qualifying piece. Small enough
-   to sit inside the line without pushing the strip taller. */
-.co-accept {
-  margin-left: 0;
-  padding: 0.2rem 0.6rem;
-  font-size: var(--step--2);
-  line-height: 1.4;
-}
 
 /* What the offer covers, stated rather than chosen: a collection with traits
    takes trait offers only. */

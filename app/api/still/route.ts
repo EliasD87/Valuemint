@@ -67,8 +67,8 @@ export const runtime = "nodejs";
  */
 export const maxDuration = 60;
 
-/** The slots a card actually uses, at 1x and 2x. Nothing else is honoured. */
-const WIDTHS = new Set([128, 192, 256, 384, 512, 640]);
+/** The slots a card actually uses, at 1x and 2x, and 1280 for a collection's header. Nothing else is honoured. */
+const WIDTHS = new Set([128, 192, 256, 384, 512, 640, 1280]);
 
 /** Enough for any real artwork; a refusal to read past it is the point. */
 const MAX_SOURCE_BYTES = 24 * 1024 * 1024;

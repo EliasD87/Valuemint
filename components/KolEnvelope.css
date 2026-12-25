@@ -462,7 +462,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: clamp(1.5rem, 5vw, 1.9rem);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.08;
   color: var(--env-ink);
@@ -582,7 +582,7 @@
 .kce-sponsor b {
   font-family: var(--display);
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1;
   background: linear-gradient(90deg, var(--env-card-a), var(--env-card-b));

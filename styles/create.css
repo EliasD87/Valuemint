@@ -9,7 +9,7 @@
 
 .create-title {
   font-size: var(--step-4);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.04em;
   max-width: 18ch;
 }
@@ -219,7 +219,7 @@
 
 .studio-drop-title {
   font-size: var(--step-1);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 
@@ -313,7 +313,7 @@
 
 .create-panel-title {
   font-size: var(--step-2);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
   word-break: break-word;

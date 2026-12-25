@@ -2,26 +2,24 @@
 
 import { CYBEREATOR } from "@/lib/cybereator";
 import { useT } from "@/lib/i18n";
-import { useCybereatorOpened, type SealFilter } from "@/hooks/useCybereatorOpened";
-import { useMemo, useState } from "react";
+import { useCybereatorOpened } from "@/hooks/useCybereatorOpened";
+import { useCybereatorRarity } from "@/hooks/useCybereatorRarity";
+import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import { useListingFeed } from "@/hooks/useListingFeed";
-import { MARKET_CHIPPED, MARKET_TIERED, PINNED_COLLECTIONS } from "@/config/featured";
-import { tierClass } from "@/lib/tokenMetadata";
+import { HEADLINE_COLLECTIONS, PINNED_COLLECTIONS } from "@/config/featured";
 import { useActivity } from "@/hooks/useActivity";
 import { TokenCard, TokenCardSkeleton } from "@/components/TokenCard";
-import { formatSoso } from "@/lib/format";
 import "@/styles/home.css";
 import "@/styles/market.css";
-import { useFloors } from "@/hooks/useFloors";
-import { Select } from "@/components/Select";
+import { MarketFilters } from "@/components/MarketFilters";
+import { ShowMore } from "@/components/ShowMore";
+import { collectionsOnSale, EVERYTHING, fromSearch, mainTrait, matcher, mixTop, otherTraits, toSearch, type MarketQuery } from "@/lib/marketView";
 import { BulkBuyBar } from "@/components/BulkBuyBar";
 import { MAX_BULK_BUY } from "@/lib/seaport";
 import { useNextDraw } from "@/hooks/useNextDraw";
 import type { SeaportOrder } from "@/hooks/useSeaportOrders";
-
-type Sort = "traded" | "price-asc" | "price-desc" | "recent";
 
 /**
  * Where each pinned collection sits, by lower-cased address.
@@ -50,12 +48,20 @@ const pinRank = (address: string) => PIN_RANK.get(address.toLowerCase()) ?? PIN_
  */
 const PAGE = 60;
 
+/** Three rows of a wide screen: the shuffled mix that opens "All" (owner, 2026-12-25). */
+const MIXED = 15;
+
+/**
+ * One shuffle per page load. Out here rather than in the component, so opening
+ * a piece and coming back finds the same cards in the same places.
+ */
+const SHUFFLE = Math.random().toString(36);
+
 export default function Market() {
   /* `tr`, not `t`: this page already calls each row `t`. */
   const tr = useT();
   const { address } = useAccount();
   const { tokens: listed, collections, isLoading, logsUnavailable } = useListingFeed();
-  const { floorFor, tierFloorsFor } = useFloors();
 
   /**
    * Which listed collections anything actually vouches for.
@@ -87,17 +93,17 @@ export default function Market() {
     return counts;
   }, [sales]);
 
-  const [sort, setSort] = useState<Sort>("traded");
+  /** What is being looked at: collection, filters, order. See `lib/marketView.ts`. */
+  const [query, setQuery] = useState<MarketQuery>(EVERYTHING);
   /** This week's Treasure Box cut-off: boxes that count for the next draw lead the house order. */
-  const nextDraw = useNextDraw();
-  const [filterTo, setFilterTo] = useState<string>("all");
+  const { counts: inNextDraw } = useNextDraw();
 
   /**
-   * How many cards are drawn. Tied to the sort and filter it was grown under,
-   * so changing either starts again from the first page instead of drawing
+   * How many cards are drawn. Tied to the view it was grown under, so changing
+   * the sort or a filter starts again from the first page instead of drawing
    * three hundred cards of a new order.
    */
-  const view = `${sort}|${filterTo}`;
+  const view = JSON.stringify(query);
 
   /**
    * Bulk buy (2026-10-09): "Bulk buy" turns the grid into a picker — a press on
@@ -135,108 +141,72 @@ export default function Market() {
   };
   const [paging, setPaging] = useState({ view, limit: PAGE });
   const limit = paging.view === view ? paging.limit : PAGE;
+  /** Sixty more cards are drawn in the background, so the page still answers while they arrive. */
+  const [growing, startGrowing] = useTransition();
 
   /**
-   * The filter row: named buttons, not one per collection.
-   *
-   * See `MARKET_TIERED` / `MARKET_CHIPPED` in config/featured.ts for what goes
-   * on it and why. The short version: one chip per collection stops working
-   * when a single collection is most of the book, because they are all the
-   * same chip.
-   *
-   * Each chip owns its own predicate, so the grid filter and the count come
-   * from one definition and cannot drift apart.
+   * The view is kept in the page's address: open a piece and come back, reload,
+   * or send the link, and it is the same view. Read after the first paint
+   * because the server draws this page without knowing the address's query.
    */
-  const chips = useMemo(() => {
-    const boxAt = MARKET_TIERED.address.toLowerCase();
-    const named = new Set<string>([boxAt, ...MARKET_CHIPPED.map((c) => c.address.toLowerCase())]);
-    const nameOf = (address: string) =>
-      collections.find((c) => c.address.toLowerCase() === address.toLowerCase())?.name ??
-      "Collection";
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const at = fromSearch(window.location.search, PAGE);
+    setQuery(at.query);
+    setPaging({ view: JSON.stringify(at.query), limit: at.shown });
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    const search = toSearch(query, limit, PAGE);
+    if (search !== window.location.search) {
+      window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+    }
+  }, [restored, query, limit]);
 
-    const defs: Array<{
-      key: string;
-      label: string;
-      tone?: string;
-      match: (t: (typeof listed)[number]) => boolean;
-    }> =
-      [
-        ...MARKET_CHIPPED.map(({ address, tone }) => ({
-          key: `c:${address.toLowerCase()}`,
-          label: nameOf(address),
-          tone,
-          match: (t: (typeof listed)[number]) =>
-            t.collection.toLowerCase() === address.toLowerCase(),
-        })),
-        ...MARKET_TIERED.tiers.map((tier) => ({
-          key: `t:${tier}`,
-          /* "Common box", the way somebody would say it out loud. */
-          label: `${tier === "SuperRare" ? "Super Rare" : tier} box`,
-          /*
-            The tier's own colour, from the same palette the cards and ribbons
-            wear. Only the tiers are coloured: it is what makes the ladder
-            legible at a glance, and it only works while the buttons that are
-            not rungs on it stay neutral.
-          */
-          tone: tierClass(tier),
-          match: (t: (typeof listed)[number]) =>
-            t.collection.toLowerCase() === boxAt && tierClass(t.tier) === tierClass(tier),
-        })),
-        {
-          key: "others",
-          label: "Others",
-          /* Everything the named buttons do not reach. Without it the rest of
-             the market is unreachable in one click once the boxes are the bulk
-             of the book, which is the whole reason this row was rebuilt. */
-          match: (t: (typeof listed)[number]) => !named.has(t.collection.toLowerCase()),
-        },
-      ];
+  const onSale = useMemo(() => collectionsOnSale(listed, pinRank), [listed]);
 
-    return defs
-      .map((d) => ({ ...d, count: listed.filter(d.match).length }))
-      /* A button with nothing behind it takes itself off the row rather than
-         sitting there dead. */
-      .filter((d) => d.count > 0);
-  }, [listed, collections]);
-
-  const active = chips.find((c) => c.key === filterTo);
+  /** Everything for sale in the chosen collection, which is what its filters are built from. */
+  const pieces = useMemo(
+    () => (query.collection === "" ? [] : listed.filter((t) => t.collection.toLowerCase() === query.collection)),
+    [listed, query.collection],
+  );
+  const main = useMemo(() => mainTrait(pieces), [pieces]);
+  const others = useMemo(() => otherTraits(pieces, main), [pieces, main]);
 
   /**
-   * Opened / Sealed, under the Cybereator chip during its reveal (2026-11-10).
-   * Opened is read from the opener contract's events, so it is right for every
-   * listing whether or not its card has loaded.
+   * Opened / Sealed, for Cybereator (2026-11-10). Opened is read from the
+   * opener contract's events, so it is right for every listing whether or not
+   * its card has loaded.
    */
-  const cybereatorChosen = filterTo === `c:${CYBEREATOR}`;
-  const [seal, setSeal] = useState<SealFilter>("opened");
-  const opened = useCybereatorOpened(cybereatorChosen);
-  const isOpened = (t: (typeof listed)[number]) => opened?.has(t.id.toString()) === true;
-  const cybereatorListed = cybereatorChosen ? listed.filter((t) => t.collection.toLowerCase() === CYBEREATOR) : [];
+  const opened = useCybereatorOpened(query.collection === CYBEREATOR);
+  const isOpened = useMemo(() => (opened === undefined ? undefined : (id: bigint) => opened.has(id.toString())), [opened]);
 
   /**
-   * The per-tier breakdown, which only says something for a whole collection.
-   *
-   * Pointless under a tier button — it would break one tier into one row — and
-   * meaningless under "Others", which is several collections at once.
+   * The grid follows the controls a beat behind. A button shows pressed at once
+   * and typing a price never waits for sixty cards to redraw.
    */
-  const chosen =
-    filterTo.startsWith("c:") ? (filterTo.slice(2) as `0x${string}`) : undefined;
-  const tierFloors = chosen === undefined ? [] : tierFloorsFor(chosen);
+  const settled = useDeferredValue(query);
+
+  /**
+   * "All", in the house order, opens on a mix of the two headline collections.
+   * Cybereator's rarities come as one small list rather than from each piece's
+   * own document, or the mix would reshuffle for as long as those trickle in.
+   */
+  const mixing = query.collection === "" && query.sort === "traded";
+  const rarities = useCybereatorRarity(mixing);
 
   const visible = useMemo(() => {
-    const inChip = active === undefined ? listed : listed.filter(active.match);
-    const rows =
-      /* Until the list of openings lands (about a second), everything in the
-         chip rather than an empty grid that reads as "none for sale". */
-      !cybereatorChosen || seal === "all" || opened === undefined
-        ? inChip
-        : inChip.filter((t) => isOpened(t) === (seal === "opened"));
+    const matches = matcher(settled, main, isOpened);
+    const rows = listed.filter((t) => matches(t));
+    const { sort } = settled;
 
     const cheapestFirst = (a: (typeof rows)[number], b: (typeof rows)[number]) => {
       const diff = a.listing!.price - b.listing!.price;
       return diff > 0n ? 1 : diff < 0n ? -1 : 0;
     };
 
-    return [...rows].sort((a, b) => {
+    const ordered = [...rows].sort((a, b) => {
       /**
        * The pinned collections first, then the busiest, then the cheapest
        * piece within each.
@@ -267,8 +237,8 @@ export default function Market() {
       if (sort === "traded") {
         /* Boxes that count for SoDEX's next draw lead the house order while
            the draws run (config/treasureDraw.ts). */
-        const da = nextDraw.counts(a.collection, a.id) ? 0 : 1;
-        const db = nextDraw.counts(b.collection, b.id) ? 0 : 1;
+        const da = inNextDraw(a.collection, a.id) ? 0 : 1;
+        const db = inNextDraw(b.collection, b.id) ? 0 : 1;
         if (da !== db) return da - db;
 
         const pa = pinRank(a.collection);
@@ -281,12 +251,21 @@ export default function Market() {
         return cheapestFirst(a, b);
       }
 
-      if (sort === "recent") return Number(b.id - a.id);
+      /* By when it was listed. It compared token numbers, which says nothing
+         about time and less than nothing between two collections. */
+      if (sort === "recent") return Number(b.listing!.order.blockNumber - a.listing!.order.blockNumber);
       const n = cheapestFirst(a, b);
       return sort === "price-asc" ? n : -n;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listed, sort, active, tradesPerCollection, nextDraw.counts, cybereatorChosen, seal, opened]);
+
+    if (sort !== "traded" || settled.collection !== "") return ordered;
+    return mixTop(ordered, {
+      collections: HEADLINE_COLLECTIONS,
+      rarityOf: (t) => (t.collection.toLowerCase() === CYBEREATOR ? rarities?.get(t.id.toString()) : undefined) ?? t.tier,
+      seed: SHUFFLE,
+      size: MIXED,
+    });
+  }, [listed, settled, main, isOpened, tradesPerCollection, inNextDraw, rarities]);
 
   /**
    * There is no market-wide floor here, deliberately.
@@ -298,11 +277,17 @@ export default function Market() {
    * on screen. Relabelling it "lowest ask" made it honest and still left a
    * number nobody has a use for, so it is gone.
    *
-   * The floors live where they mean something instead — per tier, below the
-   * chips once a collection is chosen, because a collection with an Epic and a
-   * Common edition has two floors and quoting the lower one misleads anyone
-   * shopping for the other. The chips themselves carry a count and no price.
+   * The floor lives where it means something instead: beside the count, once a
+   * collection is chosen, and it follows the filters. Press Epic and it is the
+   * cheapest Epic. The buttons themselves carry a count and no price.
    */
+  const from =
+    settled.collection === ""
+      ? undefined
+      : visible.reduce<bigint | undefined>((low, t) => {
+          const price = t.listing!.price;
+          return low === undefined || price < low ? price : low;
+        }, undefined);
 
   return (
     <section className="page section page-compact mk-page">
@@ -315,123 +300,25 @@ export default function Market() {
         anybody anything they did not already know from having clicked Market,
         and together they were the first 61px of the page.
 
-        The filter row is the heading now: it says what is here, in counts, and
-        it is a control rather than a caption.
+        The collections are the heading now: they say what is here, in counts,
+        and they are a control rather than a caption.
       */}
-      {/*
-        Filters and sorting on ONE row: what to look at on the left, what order
-        to see it in on the right.
+      <MarketFilters
+        query={query}
+        onChange={setQuery}
+        total={listed.length}
+        collections={onSale}
+        pieces={pieces}
+        main={main}
+        others={others}
+        isOpened={isOpened}
+        shown={visible.length}
+        from={from}
+        picking={picking}
+        loading={isLoading && listed.length === 0}
+        onPicking={() => (picking ? stopPicking() : setPicking(true))}
+      />
 
-        They were two bands at opposite ends of the page — sorting up beside the
-        title, filtering below the figures — which is the same kind of control
-        twice, separated by everything else the header had to say. Together they
-        read as the controls for the grid they sit above, and the page loses a
-        band.
-      */}
-      <div className="mk-controls">
-        {chips.length > 1 ? (
-        <div className="filters mk-filters">
-          <button className="filt" aria-pressed={filterTo === "all"} onClick={() => setFilterTo("all")}>
-            {tr("All")} <em>{listed.length}</em>
-          </button>
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              className={`filt${chip.tone === undefined ? "" : ` filt-${chip.tone}`}`}
-              aria-pressed={filterTo === chip.key}
-              onClick={() => setFilterTo(chip.key)}
-            >
-              {/*
-                A label and a count, and no floor.
-
-                The floor rode here for a while, fenced off with a rule and a
-                SOSO mark because two bare figures in one pill read as a
-                fraction — "8 from 50" was once reported as "8 out of 50". It
-                was cut on the owner's call: a filter row says what there is to
-                look at, and every card below already carries its own price.
-                With one figure per pill there is nothing left to misread.
-              */}
-              {tr(chip.label)} <em>{chip.count}</em>
-            </button>
-          ))}
-        </div>
-        ) : null}
-
-        {/*
-          A dropdown, where this was four buttons.
-
-          Not a style preference — a space one, measured. The chip row is 784px
-          and four sort buttons are 376px, which is 1,180 in a 1,168 row: they
-          missed sharing a line by twelve pixels and the sorts wrapped, which is
-          the two-band layout this change set out to remove. Shrinking the gap
-          would have fixed it today and broken again on the next collection,
-          because the chip row grows with the market and the sort options do
-          not.
-
-          A dropdown is ~160px whatever happens, so the row holds. It also costs
-          a click to change sort, which is the right trade on a page where
-          filtering is the frequent act and sorting is occasional.
-        */}
-        <div className="mk-sorts">
-          <button
-            type="button"
-            className={`btn btn-sm mk-bulk${picking ? " is-on" : ""}`}
-            aria-pressed={picking}
-            onClick={() => (picking ? stopPicking() : setPicking(true))}
-          >
-            {picking ? tr("Done") : tr("Bulk buy")}
-          </button>
-          <Select
-            label={tr("Sort listings")}
-            value={sort}
-            onChange={(v) => setSort(v as Sort)}
-            options={[
-              { value: "traded", label: tr("Featured") },
-              { value: "price-asc", label: tr("Price low to high") },
-              { value: "price-desc", label: tr("Price high to low") },
-              { value: "recent", label: tr("Newest") },
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* Within one collection a tier is its own market, so each gets its own
-          floor. Shown only when there is more than one - a single row would
-          just repeat the collection floor. */}
-      {cybereatorChosen ? (
-        <div className="filters mk-filters" role="group" aria-label={tr("Opened or sealed")}>
-          <button className="filt" aria-pressed={seal === "all"} onClick={() => setSeal("all")}>
-            {tr("All")} <em>{cybereatorListed.length}</em>
-          </button>
-          <button className="filt filt-opened" aria-pressed={seal === "opened"} onClick={() => setSeal("opened")}>
-            {tr("Opened")} {opened === undefined ? null : <em>{cybereatorListed.filter(isOpened).length}</em>}
-          </button>
-          <button className="filt filt-sealed" aria-pressed={seal === "sealed"} onClick={() => setSeal("sealed")}>
-            {tr("Sealed")} {opened === undefined ? null : <em>{cybereatorListed.filter((t) => !isOpened(t)).length}</em>}
-          </button>
-        </div>
-      ) : null}
-
-      {tierFloors.length > 0 ? (
-        <div className="tier-floors">
-          {tierFloors.map((t) => (
-            <span key={t.tier} className="tier-floor">
-              {/* The tier as a dot and a word — the same device as the chips
-                  above, where this row used to nest a coloured uppercase chip
-                  inside a bordered pill. `tierClass` so "Super Rare" and
-                  "SuperRare" find the same colour. */}
-              <span className={`tier-floor-name tier-dot-${tierClass(t.tier) ?? "none"}`}>
-                {tr(t.tier)}
-              </span>
-              <span className="tier-floor-price">
-                {tr("from {price} SOSO", { price: formatSoso(t.price) })}
-              </span>
-              <span className="tier-floor-count">{tr("{count} listed", { count: t.count })}</span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      
       {logsUnavailable ? (
         <p className="portfolio-note">
           {tr("The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.")}
@@ -443,6 +330,13 @@ export default function Market() {
           {Array.from({ length: 8 }, (_, i) => (
             <TokenCardSkeleton key={i} />
           ))}
+        </div>
+      ) : visible.length === 0 && listed.length > 0 ? (
+        <div className="mk-none">
+          <p>{tr("Nothing for sale matches these filters.")}</p>
+          <button type="button" className="btn btn-sm" onClick={() => setQuery({ ...EVERYTHING, sort: query.sort })}>
+            {tr("Clear filters")}
+          </button>
         </div>
       ) : visible.length === 0 ? (
         <div className="market-empty">
@@ -466,7 +360,7 @@ export default function Market() {
         </div>
       ) : (
         <>
-          <div className="grid-tokens">
+          <div className={`grid-tokens mk-grid${settled === query ? "" : " is-changing"}`}>
             {visible.slice(0, limit).map((t) => (
               <TokenCard
                 key={`${t.collection}-${t.id}`}
@@ -485,20 +379,13 @@ export default function Market() {
               />
             ))}
           </div>
-          {visible.length > limit ? (
-            <div className="market-more">
-              <p className="market-more-count">
-                {tr("Showing")} <b>{limit.toLocaleString()}</b> {tr("of")} <b>{visible.length.toLocaleString()}</b>
-              </p>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setPaging({ view, limit: limit + PAGE })}
-              >
-                {tr("Show {count} more", { count: Math.min(PAGE, visible.length - limit) })}
-              </button>
-            </div>
-          ) : null}
+          <ShowMore
+            shown={Math.min(limit, visible.length)}
+            total={visible.length}
+            step={PAGE}
+            busy={growing}
+            onMore={() => startGrowing(() => setPaging({ view, limit: limit + PAGE }))}
+          />
         </>
       )}
 

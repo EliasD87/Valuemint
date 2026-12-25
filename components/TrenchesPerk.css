@@ -194,7 +194,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: var(--step-4);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 0.95;
   letter-spacing: -0.025em;
   color: var(--ink);
@@ -581,7 +581,7 @@
 .tix-stub-num b {
   font-family: var(--display);
   font-size: var(--step-4);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 0.9;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;

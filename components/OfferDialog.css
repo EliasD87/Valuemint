@@ -48,7 +48,7 @@
 .od-head h2 {
   margin: 0;
   font-size: var(--step-0);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   /* A design name can be long and this box is narrow. */
   overflow-wrap: anywhere;

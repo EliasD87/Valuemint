@@ -123,9 +123,8 @@ export function ListPrompt() {
      * Most pieces first, except that what this marketplace vouches for itself
      * goes above all of it.
      *
-     * The same `mint` tone that lights a row decides this, so there is one
-     * rule with two effects rather than two lists to keep in step — and, as
-     * with the glow, no address is named here. Only that tone floats;
+     * The `mint` tone in config/verified.ts decides this, so no address is
+     * named here. Only that tone floats;
      * `publisher` collections stay in the count order with everything else,
      * because otherwise a single piece of a verified collection would outrank
      * five of an unverified one, which reads as a ranking of the collections
@@ -173,12 +172,12 @@ export function ListPrompt() {
         */}
         <p className="lp-title">
           {withSlots(
-            tr(total === 1 ? "You hold {count} piece that isn’t listed" : "You hold {count} pieces that aren’t listed"),
+            tr(total === 1 ? "{count} piece not listed" : "{count} pieces not listed"),
             { count: <strong>{formatCount(BigInt(total))}</strong> },
           )}
         </p>
         <button type="button" className="lp-close" onClick={close} aria-label={tr("Dismiss")}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
@@ -186,51 +185,9 @@ export function ListPrompt() {
 
       <ul className="lp-rows">
         {groups.map((g) => (
-          <li
-            key={g.address}
-            className="lp-row"
-            /*
-              Lit from `config/verified.ts` rather than from an address written
-              here, for the reason the whole app keeps relearning: a component
-              that names a collection is a component that is wrong the moment
-              there is a second one. The `mint` tone means this marketplace
-              vouches for it itself — today that is ValueChain Genesis and
-              nothing else — so adding a second mint-tone entry lights its row
-              too, with no change to this file.
-            */
-            {...(verifiedAs(g.address)?.tone === "mint" ? { "data-vouched": "mint" } : {})}
-          >
-            <span className="lp-piece">
-              {/*
-                `position: relative` on the wrapper is load-bearing, not
-                decoration — `Art` renders through next/image with `fill`, so it
-                sizes against the nearest positioned ancestor. Without it the
-                artwork escapes the box and covers the page. See
-                `.inbox-thumb`, where that happened for real.
-              */}
-              <span className="lp-thumb">
-                {g.image === undefined ? (
-                  <span className="lp-thumb-empty" aria-hidden="true" />
-                ) : (
-                  <Art src={g.image} alt="" sizes="44px" />
-                )}
-              </span>
-              {/*
-                The tick sits OUTSIDE `.lp-name`, which truncates with an
-                ellipsis. Inside it, a long collection name would eat the mark
-                before it ate the name — the one part of the row that must not
-                disappear is the part making a claim about which contract this
-                is. The name shrinks; the tick does not.
-              */}
-              <span className="lp-label">
-                <span className="lp-name">
-                  <strong>{formatCount(BigInt(g.items.length))}</strong> {g.name}
-                </span>
-                <VerifiedMark collection={g.address} size={13} />
-              </span>
-            </span>
+          <li key={g.address}>
             {/*
-              A door, not the room.
+              The row is the door, not the room.
 
               This used to open `BulkList` inline, which put the whole listing
               flow — a tier picker, a quantity, a price, a wallet approval and
@@ -244,9 +201,12 @@ export function ListPrompt() {
               page built for the rest. The link lands on that collection's own
               group rather than the top of the portfolio, so the thing they
               pressed for is what they are looking at when they arrive.
+
+              The whole row, because there is one thing to do with it. It was a
+              label and an outlined button, and the count was in both.
             */}
             <Link
-              className="lp-go"
+              className="lp-row"
               href={`/portfolio#${holdingsAnchor(g.address)}`}
               onClick={() => {
                 close();
@@ -255,7 +215,33 @@ export function ListPrompt() {
                 window.dispatchEvent(new CustomEvent(HOLDINGS_FOCUS_EVENT, { detail: g.address }));
               }}
             >
-              {tr("List {count}", { count: formatCount(BigInt(g.items.length)) })}
+              {/*
+                `position: relative` on the wrapper is load-bearing, not
+                decoration — `Art` renders through next/image with `fill`, so it
+                sizes against the nearest positioned ancestor. Without it the
+                artwork escapes the box and covers the page. See
+                `.inbox-thumb`, where that happened for real.
+              */}
+              <span className="lp-thumb">
+                {g.image === undefined ? null : <Art src={g.image} alt="" sizes="44px" />}
+              </span>
+              {/*
+                The tick sits OUTSIDE `.lp-name`, which truncates with an
+                ellipsis. Inside it, a long collection name would eat the mark
+                before it ate the name — the one part of the row that must not
+                disappear is the part making a claim about which contract this
+                is. The name shrinks; the tick does not.
+              */}
+              <span className="lp-label">
+                <span className="lp-name">{g.name}</span>
+                <VerifiedMark collection={g.address} size={12} />
+              </span>
+              <span className="lp-go">
+                {tr("List {count}", { count: formatCount(BigInt(g.items.length)) })}
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 5.5l6.5 6.5L9 18.5" />
+                </svg>
+              </span>
             </Link>
           </li>
         ))}

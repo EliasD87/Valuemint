@@ -38,6 +38,11 @@
  * tabular-nums` instead, which keeps columns straight without dragging a
  * code-editor voice into a gallery. `--mono` is kept as an alias so the ~60
  * existing call sites stay valid, but it resolves to the sans.
+ *
+ * Nor is there a display face. Headings were set in Bricolage Grotesque until
+ * 2026-12-25, when the owner asked for the normal font everywhere; `--display`
+ * is an alias for the same reason `--mono` is. Headings are 600, never heavier.
+ * Bricolage survives in one place, the logo's own lettering (`--wordmark`).
  */
 
 :root {
@@ -56,6 +61,8 @@
      it. Use --surface for anything that is a *thing on* the page; --paper stays
      for the page itself. */
   --surface: #ffffff;
+  /* Behind artwork cut out for a white page. The same in both themes, so it is set only here. */
+  --art-white: #ffffff;
   --surface-2: #f7f7f8;
 
   /* --- ink: near-black, very slightly warm ------------------------------- */
@@ -207,9 +214,11 @@
 
   /* --- type -------------------------------------------------------------- */
   /* Set by next/font in layout.tsx; the stacks below are the fallbacks. */
-  --display: var(--font-display), "Bricolage Grotesque", Georgia, serif;
   --sans: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: var(--sans); /* deliberate alias - see the note at the top */
+  --display: var(--sans); /* the same - headings are the normal face */
+  /* The ValueMint lettering beside the disc, and nothing else. */
+  --wordmark: var(--font-wordmark), var(--sans);
 
   --step--3: 0.6875rem; /* chips, counters, micro-labels */
   --step--2: 0.75rem;

@@ -57,7 +57,7 @@
 }
 
 .act-title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--step-1);
   letter-spacing: -0.02em;
 }
@@ -505,7 +505,7 @@
   background: var(--surface-2);
 }
 
-.act-switch [role="tab"] {
+.act-switch :is([role="tab"], button) {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -520,11 +520,11 @@
   cursor: pointer;
 }
 
-.act-switch [role="tab"]:hover {
+.act-switch :is([role="tab"], button):hover {
   color: var(--ink);
 }
 
-.act-switch [role="tab"][aria-selected="true"] {
+.act-switch :is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--surface);
   color: var(--ink);
   box-shadow:
@@ -532,7 +532,7 @@
     0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-.act-switch [role="tab"]:focus-visible {
+.act-switch :is([role="tab"], button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -719,6 +719,186 @@ a.tr-stack:hover b {
   color: var(--ink);
 }
 
+/* -------------------------------------------------------------- trades
+ *
+ * One fact to a column while there is room, two lines to a row when there is
+ * not. `.tr-wide` and `.tr-narrow` are the two halves of that, and the panel's
+ * own width decides, not the window's.
+ */
+
+.tr-panel {
+  scroll-margin-top: calc(var(--header-h, 72px) + 1rem);
+}
+
+.tr-panel .act-head {
+  padding-bottom: 0.15rem;
+}
+
+.tr-trades th {
+  font-weight: 500;
+}
+
+.tr-trades :is(th, td) {
+  padding-inline: 0.9rem;
+}
+
+.tr-trades td {
+  vertical-align: middle;
+}
+
+.tr-trades tbody tr {
+  transition: background var(--fast);
+}
+
+.tr-trades tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.tr-narrow {
+  display: none;
+}
+
+.tr-what {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.tr-names {
+  min-width: 0;
+}
+
+.tr-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.tr-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* What happened. The colour is for the two that moved a piece; the rest are
+   intentions, and stay grey. */
+.tr-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 24px;
+  padding: 0 0.5rem 0 0.4rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--step--2);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.tr-tag svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tr-tag-sale,
+.tr-tag-bought {
+  background: var(--up-wash);
+  color: var(--up);
+}
+
+/* Ink on the wash: the accent itself is too light to read at this size. */
+.tr-tag-sold {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+.tr-tag-sold svg {
+  color: var(--accent);
+}
+
+.tr-tag-cancelled {
+  color: var(--ink-3);
+}
+
+.tr-way {
+  color: var(--ink-3);
+}
+
+@container act (max-width: 40rem) {
+  .tr-trades :is(th, td) {
+    padding-inline: 0.45rem;
+  }
+
+  .tr-trades .tr-wide {
+    display: none;
+  }
+
+  .tr-trades .tr-narrow {
+    display: inline-flex;
+  }
+
+  .tr-trades .tr-l2.tr-narrow {
+    display: block;
+  }
+
+  /* The filter takes the row; the pager under the table says how many. */
+  .act-switch + .act-count {
+    display: none;
+  }
+
+  /* One token's history has no item column: event first, price at the edge. */
+  .tr-trades.tr-one th:nth-child(2) {
+    padding-right: 0;
+  }
+
+  .tr-trades.tr-one .tr-l2.tr-narrow {
+    margin-top: 0.3rem;
+  }
+
+  .tr-trades .tr-tag {
+    height: 20px;
+    padding: 0 0.4rem 0 0.3rem;
+  }
+
+  /* Item is the first column here, so it takes the edge. */
+  .tr-trades .tr-item,
+  .tr-trades th:nth-child(2) {
+    padding-left: 0;
+  }
+
+  .tr-trades td.tr-num,
+  .tr-trades th:nth-child(3) {
+    padding-right: 0;
+  }
+}
+
+/* --------------------------------------------------------------- pager */
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pager-at {
+  margin-right: auto;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
 /* In the trades' price column the logo says SOSO; the word would only widen
    it. Trades only: an offer's currency is WSOSO, read from the order itself,
    and naming it is how a counterfeit token is told from the real one. */
@@ -727,6 +907,32 @@ a.tr-stack:hover b {
 }
 
 /* ------------------------------------------------------------- parties */
+
+/* A number or a wallet is short and the page is wide: even columns, not one
+   that takes all of it and leaves the figures at the far edge. */
+@container act (min-width: 60rem) {
+  .tr-trades .tr-item {
+    width: 36%;
+  }
+}
+
+.tr-wallet {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.tr-wallet:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.tr-l2 .tr-wallet {
+  color: inherit;
+}
 
 .tr-you {
   font-weight: 650;
@@ -757,11 +963,6 @@ a.tr-stack:hover b {
 .tr-when {
   color: var(--ink-3);
   text-decoration: none;
-}
-
-/* Under the event's word, not under its dot: the dot's 6px and the gap. */
-.tr-trades td:first-child .tr-l2 {
-  padding-left: calc(6px + 0.42rem);
 }
 
 .tr-when:hover {

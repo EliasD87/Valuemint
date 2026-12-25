@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useQueries } from "@tanstack/react-query";
@@ -12,12 +12,15 @@ import { OfferForm, useCollectionOfferTarget } from "@/components/OfferForm";
 import { Select } from "@/components/Select";
 import { Soso } from "@/components/Soso";
 import { formatSoso } from "@/lib/format";
-import { OPENED_ZONE, SEALED_ZONE, currencyLabel, remainingPieces, type SeaportOrder } from "@/lib/seaport";
+import { OPENED_ZONE, SEALED_ZONE, currencyLabel, remainingPieces, sellerReceives, type SeaportOrder } from "@/lib/seaport";
 import { SellIntoOffer } from "@/components/SellIntoOffer";
+import { Wallet } from "@/components/TradeCells";
+import { whenExpires } from "@/components/Offers";
 import { useT } from "@/lib/i18n";
 import { CYBEREATOR } from "@/lib/cybereator";
 import { useAnyPieceApplies } from "@/hooks/useCybereatorOpened";
 import { CYBEREATOR_LEVELS } from "@/lib/cybereatorRarity";
+import "@/styles/activity.css";
 import "./OfferDialog.css";
 import "./CollectionOffers.css";
 
@@ -76,14 +79,21 @@ export function useCollectionOfferCount(collection: `0x${string}` | undefined): 
  * to find the tab to bid. The trait sets are the board's own request, shared
  * through its cache, so a second button asks nothing more.
  */
-export function MakeCollectionOffer({ collection }: { collection: `0x${string}` }) {
+export function MakeCollectionOffer({
+  collection,
+  quiet = false,
+}: {
+  collection: `0x${string}`;
+  /** Where Accept is the button that matters. */
+  quiet?: boolean;
+}) {
   const tr = useT();
   const { offers: traitOffers } = useTraitOffers(collection);
   const criteria = useCriteriaSets(collection, boundsOf(traitOffers));
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
+      <button type="button" className={quiet ? "btn btn-sm" : "btn btn-primary btn-sm"} onClick={() => setOpen(true)}>
         {tr("Make an offer")}
       </button>
       {open ? (
@@ -108,8 +118,8 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
   const { anyPiece, traits, traitOffers, criteria, loadingOffers } = useStandingOffers(collection);
 
   /**
-   * A way to take an offer from here: the viewer's own piece that qualifies,
-   * linked to its page, where accepting happens with the proof it needs.
+   * A way to take an offer from here: the viewer's own pieces that qualify,
+   * for the dialog where they choose which to sell.
    *
    * Only asked when something is standing and a wallet is connected — the
    * holdings read is the portfolio's, shared through its cache. A trait offer
@@ -128,7 +138,7 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
    */
   const hasTraits = criteria.supported && criteria.sets.length > 0;
   /* This collection only — see useMyPieces for why not the whole wallet. */
-  const { ids: myIds, holds, checking: checkingPieces } = useMyPieces(collection, address, somethingStanding);
+  const { ids: myIds, holds, checking: checkingPieces, refetch: refetchPieces } = useMyPieces(collection, address, somethingStanding);
   const bounds = boundsOf(traitOffers);
   const memberships = useQueries({
     queries: (traits.length > 0 ? myIds : []).map((id) => ({
@@ -140,7 +150,6 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
   const checkingTraits = memberships.some((q) => q.isLoading);
   /* On Cybereator, never suggest selling an opened piece into an "any piece" bid. */
   const anyApplies = useAnyPieceApplies(collection);
-  const pieceFor = (o: SeaportOrder): bigint | undefined => piecesFor(o)[0];
   /** Every piece the viewer holds that this offer can take. */
   const piecesFor = (o: SeaportOrder): bigint[] => {
     if (isMine(o)) return [];
@@ -148,22 +157,39 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
     const key = rootKey(o.criteria);
     return myIds.filter((_, n) => memberships[n]?.data?.has(key) === true);
   };
-  /** A batch offer the viewer could sell several pieces into, in one go. */
+  /** The offer being accepted, in the dialog where the piece is chosen. */
   const [selling, setSelling] = useState<{ offer: SeaportOrder; label: string } | undefined>(undefined);
+  /** Rows opened to show every offer behind them. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setOpen((all) => {
+      const next = new Set(all);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
   /**
-   * Accept, or — while the viewer's pieces are still being checked — a small
-   * spinner in its place, so the button does not pop in beside an offer that
-   * has been on screen for seconds.
+   * Accept, here, on the page the offer is read on (owner, 2026-12-25). It used
+   * to be a link to one of the viewer's pieces, picked for them; now it opens
+   * the dialog where they pick. Everyone else is told why there is no button.
    */
   const accept = (o: SeaportOrder, label: string) => {
-    if (address === undefined || isMine(o)) return null;
+    if (address === undefined) return null;
+    if (isMine(o)) return <span className="co-why">{tr("Your offer")}</span>;
     const trait = o.criteria !== undefined && o.criteria !== 0n;
-    /*
-      Any piece needs only to know the viewer holds one — one read — so Accept
-      shows at once and, until the ids are known, opens the portfolio, where
-      the offer is waiting against a piece. A trait offer needs the ids and the
-      set, so it waits for them.
-    */
+    if (checkingPieces || (trait && checkingTraits)) {
+      return <span className="co-accept-wait" role="status" aria-label={tr("Checking your pieces")} />;
+    }
+    const eligible = piecesFor(o);
+    if (eligible.length > 0) {
+      const most = Math.min(eligible.length, Number(remainingPieces(o)));
+      return (
+        <button type="button" className="btn btn-primary btn-sm co-accept" onClick={() => setSelling({ offer: o, label })}>
+          {most > 1 ? tr("Sell up to {count}", { count: most }) : tr("Accept")}
+        </button>
+      );
+    }
+    /* Holds one, but its number could not be read here: the portfolio finds pieces another way. */
     if (!trait && myIds.length === 0 && holds === true) {
       return (
         <Link className="btn btn-sm co-accept" href="/portfolio" title={tr("Accept from your portfolio")}>
@@ -171,33 +197,7 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
         </Link>
       );
     }
-    if (checkingPieces || (trait && checkingTraits)) {
-      return <span className="co-accept-wait" role="status" aria-label={tr("Checking your pieces")} />;
-    }
-    /*
-      A batch offer that wants more than one, and a viewer with more than one
-      piece it can take: sell several at once, from here, in one transaction.
-      Anything less is the single accept on the piece's own page, as before.
-    */
-    const eligible = piecesFor(o);
-    if (o.amount > 1n && remainingPieces(o) > 1n && eligible.length > 1) {
-      const most = Math.min(eligible.length, Number(remainingPieces(o)));
-      return (
-        <button type="button" className="btn btn-sm co-accept" onClick={() => setSelling({ offer: o, label })}>
-          {tr("Sell up to {count}", { count: most })}
-        </button>
-      );
-    }
-    const id = pieceFor(o);
-    return id === undefined ? null : (
-      <Link
-        className="btn btn-sm co-accept"
-        href={`/token/${collection}/${id.toString()}`}
-        title={tr("Accept on your #{id}", { id: id.toString() })}
-      >
-        {tr("Accept")}
-      </Link>
-    );
+    return <span className="co-why">{tr("You have none")}</span>;
   };
 
   /**
@@ -233,61 +233,130 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
   const count = groups.reduce((n, g) => n + g.offers.length, 0);
   const best = groups[0]?.offers[0];
 
-  /** The best offer in a group this viewer could take, else the best one there. */
-  const takeable = (offers: SeaportOrder[]) =>
-    offers.find((o) => !isMine(o) && pieceFor(o) !== undefined) ?? offers.find((o) => !isMine(o));
+  /** One offer's own cells, whether it stands alone on a row or under its group's. */
+  const offerRow = (o: SeaportOrder, label: string, what: ReactNode, key: string, className?: string) => (
+    <tr key={key} className={className}>
+      <td className="tr-item">
+        {what}
+        <span className="tr-l2 tr-narrow">
+          <Wallet address={o.maker} viewer={address} mark={false} /> · {whenExpires(o.params.endTime, tr)}
+        </span>
+      </td>
+      <td className="tr-wide">
+        <Wallet address={o.maker} viewer={address} />
+        {remainingPieces(o) > 1n ? (
+          <span className="co-wants">{tr("wants {count}", { count: remainingPieces(o).toString() })}</span>
+        ) : null}
+      </td>
+      <td className="tr-wide">{whenExpires(o.params.endTime, tr)}</td>
+      <td className="tr-num">{price(o)}</td>
+      <td className="tr-num co-act">{accept(o, label)}</td>
+    </tr>
+  );
 
   return (
-    <section className="co" aria-label={tr("Collection offers")}>
-      <div className="co-head">
-        <div className="co-title">
-          <span className="co-eyebrow">{tr("Collection offers")}</span>
-          <span className="co-sub">
-            {count > 0 && best !== undefined ? (
-              <>
-                {count === 1 ? tr("1 offer") : tr("{count} offers", { count })} · {tr("best")}{" "}
-                <Soso size={12} unit={currencyLabel(best.currency)}>
+    <section className="act-panel tr-panel co" aria-label={tr("Collection offers")}>
+      <div className="act-head">
+        <p className="act-title co-title">
+          {count > 0 && best !== undefined ? (
+            <>
+              {count === 1 ? tr("1 offer") : tr("{count} offers", { count })}
+              <span className="co-sub">
+                {tr("best")}{" "}
+                <Soso size={13} unit={currencyLabel(best.currency)}>
                   {formatSoso(best.priceWei)}
                 </Soso>
-              </>
-            ) : loadingOffers ? (
-              <span className="co-checking" role="status">
-                <span className="co-accept-wait" aria-hidden="true" />
-                {tr("Checking offers…")}
               </span>
-            ) : hasTraits ? (
-              tr("None yet. Offer on a trait and every holder of it can accept.")
-            ) : (
-              tr("None yet. Offer on the collection and any holder can accept.")
-            )}
-          </span>
-        </div>
-        <MakeCollectionOffer collection={collection} />
+            </>
+          ) : (
+            tr("Collection offers")
+          )}
+        </p>
+        <MakeCollectionOffer collection={collection} quiet />
       </div>
 
-      {groups.length === 0 ? null : (
-        <ul className="co-board">
-          {groups.map((g) => {
-            const top = g.offers[0]!;
-            const target = takeable(g.offers);
-            return (
-              <li key={g.key} className="co-row">
-                <span className="co-what">
-                  {g.type === undefined ? null : <span className="co-type">{g.type}</span>}
-                  <b>{g.type === undefined ? tr(g.value) : g.value}</b>
-                </span>
-                <span className="co-count">{wantedLabel(g.offers, tr)}</span>
-                <span className="co-best">
-                  <Soso size={14} unit={currencyLabel(top.currency)}>
-                    {formatSoso(top.priceWei)}
-                  </Soso>
-                </span>
-                <span className="co-act">{target === undefined ? null : accept(target, g.type === undefined ? tr(g.value) : `${g.type}: ${g.value}`)}</span>
-              </li>
-            );
-          })}
-        </ul>
+      {groups.length === 0 ? (
+        <p className="act-note">
+          {loadingOffers ? (
+            <span className="co-checking" role="status">
+              <span className="co-accept-wait" aria-hidden="true" />
+              {tr("Checking offers…")}
+            </span>
+          ) : hasTraits ? (
+            tr("None yet. Offer on a trait and every holder of it can accept.")
+          ) : (
+            tr("None yet. Offer on the collection and any holder can accept.")
+          )}
+        </p>
+      ) : (
+        <div className="tr-scroll">
+          <table className="tr-table tr-trades co-table">
+            <thead>
+              <tr>
+                <th scope="col">{tr("Offer for")}</th>
+                <th scope="col" className="tr-wide">
+                  {tr("From")}
+                </th>
+                <th scope="col" className="tr-wide">
+                  {tr("Expires")}
+                </th>
+                <th scope="col" className="tr-num">
+                  {tr("Price")}
+                </th>
+                <th scope="col">
+                  <span className="tr-sr">{tr("Accept")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.flatMap((g) => {
+                const label = g.type === undefined ? tr(g.value) : `${g.type}: ${g.value}`;
+                const name = (
+                  <span className="co-what">
+                    {g.type === undefined ? null : <span className="co-type">{tr(g.type)}</span>}
+                    {tr(g.value)}
+                  </span>
+                );
+                const top = g.offers[0]!;
+                if (g.offers.length === 1) return [offerRow(top, label, name, g.key)];
+
+                const isOpen = open.has(g.key);
+                const toggler = (
+                  <button type="button" className="co-more" aria-expanded={isOpen} onClick={() => toggle(g.key)}>
+                    {wantedLabel(g.offers, tr)}
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+                );
+                return [
+                  <tr key={g.key} className={isOpen ? "co-group is-open" : "co-group"}>
+                    <td className="tr-item">
+                      {name}
+                      <span className="tr-l2 tr-narrow">{toggler}</span>
+                    </td>
+                    <td className="tr-wide" colSpan={2}>
+                      {toggler}
+                    </td>
+                    {/* The best one, until the row is opened and each has its own. */}
+                    <td className="tr-num">{isOpen ? null : price(top)}</td>
+                    <td className="tr-num co-act">{isOpen ? null : accept(top, label)}</td>
+                  </tr>,
+                  ...(isOpen
+                    ? g.offers.map((o, n) =>
+                        offerRow(o, label, <span className="co-nth">{tr("Offer {n}", { n: n + 1 })}</span>, o.hash, "co-each"),
+                      )
+                    : []),
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+
+      {groups.length > 0 && address === undefined ? (
+        <p className="co-foot">{tr("Hold one of these? Connect your wallet to accept an offer.")}</p>
+      ) : null}
 
       {selling !== undefined ? (
         <SellIntoOffer
@@ -296,11 +365,31 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
           eligible={piecesFor(selling.offer)}
           bounds={bounds}
           label={selling.label}
+          onSold={() => void refetchPieces()}
           onClose={() => setSelling(undefined)}
         />
       ) : null}
-
     </section>
+  );
+}
+
+/** The bid, and under it what the seller is paid once the fee is out. */
+function price(o: SeaportOrder): ReactNode {
+  return <OfferPrice offer={o} />;
+}
+
+function OfferPrice({ offer }: { offer: SeaportOrder }) {
+  const tr = useT();
+  const unit = currencyLabel(offer.currency);
+  return (
+    <>
+      <span className="tr-price">
+        <Soso size={13} unit={unit}>
+          {formatSoso(offer.priceWei)}
+        </Soso>
+      </span>
+      <span className="tr-l2">{tr("You receive {net}", { net: formatSoso(sellerReceives(offer)) })}</span>
+    </>
   );
 }
 

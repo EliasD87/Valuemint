@@ -4,47 +4,33 @@ import { useEffect, useState, type ReactNode } from "react";
 import { erc20Abi } from "viem";
 import { useReadContract } from "wagmi";
 import { WalletAvatar } from "@/components/WalletAvatar";
-import { Soso, SosoMark } from "@/components/Soso";
+import { Soso } from "@/components/Soso";
 import { WhereIsMySoso } from "@/components/SosoHelp";
 import { UnwrapDialog } from "@/components/UnwrapDialog";
+import { UnwrapProgress } from "@/components/UnwrapProgress";
+import { usePendingUnwrap } from "@/hooks/usePendingUnwrap";
 import { useSosoPrice } from "@/hooks/useSosoPrice";
 import { deployment } from "@/config/contracts";
-import { formatCount, formatSoso, formatSosoFixed, shortAddress } from "@/lib/format";
-import { currencyLabel } from "@/lib/seaport";
+import { formatBalance, formatSoso, formatSosoFixed, shortAddress } from "@/lib/format";
 import { formatUsd, sosoToUsd } from "@/lib/usd";
-import type { FloorValue } from "@/lib/portfolioValue";
 import { useT } from "@/lib/i18n";
 
-/** The fourth figure: offers waiting on the holder, or bids a wallet has out. */
-export interface HeaderOffers {
-  label: string;
-  /** `undefined` while it is still being checked. */
-  count?: number;
-  /** The best of them, per piece. */
-  best?: { price: bigint; currency: `0x${string}` };
-  /** Opens wherever they are listed in full. */
-  onOpen?: () => void;
-}
-
 /**
- * The top of a portfolio: whose it is, then four figures in one band.
+ * The top of a portfolio, in one line: whose it is, and what they can spend.
  *
- * The balance leads, and only the balance. It is the one figure here that is
- * a fact — SOSO the chain says this address holds. An "estimated value" built
- * from floors led for one draft and was taken down: on a marketplace this new,
- * a floor is often one listing, sometimes a test price, and a headline built
- * on it would state a guess in the biggest type on the page. So the band is
- * one wide cell for the balance and three narrower ones after it, and the
- * floor figure is named for what it is — "At floor" — with the pieces it could
- * not price counted rather than guessed.
+ * It was a band of boxed figures, three rows deep in each: a label, a number
+ * and small print (owner, 2026-12-25: "keep it simple"). Nearly all of it was
+ * said again right underneath — how many pieces and collections, how many
+ * listed, how many offers — and between them they pushed the first piece most
+ * of the way down a laptop screen. What stays is what is nowhere else on the
+ * page. No figure here says what the pieces are worth: a floor is often one
+ * listing on a marketplace this new, and that cell came out the same day.
  *
- * The fourth cell is the offers (2026-10-24). The inbox that lists them moved
- * behind a tab, and "somebody's money is waiting on you" is not a thing to
- * hide behind a tab — so the count sits here, in a slot that is there from the
- * first paint, checking, and then says how many and the best of them.
- *
- * Dollars ride under the balance, and vanish rather than read "$0.00" while
- * the price is unknown.
+ * The money reads left to right as a sum: what it comes to in dollars, then
+ * the SOSO and the WSOSO that make it up, the same size and a hairline apart.
+ * Dollars used to sit beside the SOSO alone while covering both. They vanish
+ * rather than read "$0.00" while the price is unknown. A button counting the
+ * offers was here for a day; the Offers tab wears that number right below.
  *
  * **Anybody's wallet, not only yours.** `/address/…` draws the same header for
  * a wallet somebody searched for. Everything shown is read for `address`, never
@@ -55,28 +41,14 @@ export interface HeaderOffers {
  */
 export function PortfolioHeader({
   address,
-  pieces,
-  collections,
-  listed,
-  asking,
   balance,
-  nfts,
-  offers,
   own = true,
   heading = "Portfolio",
   extra,
 }: {
   address: `0x${string}`;
-  pieces: number;
-  collections: number;
-  listed: number;
-  /** Total of the asking prices, in wei. */
-  asking: bigint;
   /** Native SOSO held. `undefined` until the read lands. */
   balance?: bigint;
-  /** Pieces at their floors. `undefined` while holdings or floors are still loading. */
-  nfts?: FloorValue;
-  offers?: HeaderOffers;
   /** The viewer holds this wallet. False on somebody else's /address page. */
   own?: boolean;
   /** The page's heading, for the outline — the address is what shows. */
@@ -95,7 +67,10 @@ export function PortfolioHeader({
     args: [address],
     query: { refetchInterval: 15_000 },
   });
-  const wsoso = wsosoRaw ?? 0n;
+  /* While an unwrap is on its way, what was held when it was sent: the figure
+     goes when the SOSO has arrived, not before. */
+  const pending = usePendingUnwrap(address);
+  const wsoso = pending?.held ?? wsosoRaw ?? 0n;
   const [unwrapping, setUnwrapping] = useState(false);
 
   /**
@@ -112,7 +87,7 @@ export function PortfolioHeader({
   return (
     <section className="ph" aria-label={heading}>
       <div className="ph-id">
-        <WalletAvatar address={address} size={56} />
+        <WalletAvatar address={address} size={40} />
         <div className="ph-who">
           <h2 className="ph-title">{heading}</h2>
           <div className="ph-addr">
@@ -140,161 +115,60 @@ export function PortfolioHeader({
               </svg>
             </a>
           </div>
-          {/* Small print under the address: how much there is, in words. Not
-              said as "0 pieces" while the count is still arriving. */}
-          {pieces > 0 ? (
-            <p className="ph-sub">
-              {t(
-                pieces === 1
-                  ? collections === 1
-                    ? "{pieces} piece across {collections} collection"
-                    : "{pieces} piece across {collections} collections"
-                  : collections === 1
-                    ? "{pieces} pieces across {collections} collection"
-                    : "{pieces} pieces across {collections} collections",
-                { pieces: formatCount(BigInt(pieces)), collections: formatCount(BigInt(collections)) },
-              )}
-            </p>
-          ) : null}
         </div>
         {extra === undefined ? null : <div className="ph-extra">{extra}</div>}
       </div>
 
-      <dl className="ph-stats">
-        <div className="ph-stat ph-stat-lead">
-          <dt>{t("Balance")}</dt>
-          <dd>
-            {balance === undefined ? (
-              <span className="skeleton ph-total-wait" aria-label={t("Loading balance")} role="status" />
-            ) : (
-              <p className="ph-total">
-                <span className="ph-total-amount" title={`${formatSoso(balance, 18)} SOSO`}>
-                  {formatSosoFixed(balance)}
-                </span>
-                <span className="ph-total-unit">
-                  <SosoMark size={18} />
-                  SOSO
-                </span>
-                {usd === undefined ? null : (
-                  <span
-                    className="ph-total-usd"
-                    title={
-                      wsoso > 0n
-                        ? t("{soso} SOSO + {wsoso} WSOSO, at CoinGecko's current SOSO price", {
-                            soso: formatSosoFixed(balance),
-                            wsoso: formatSosoFixed(wsoso),
-                          })
-                        : t("At CoinGecko's current SOSO price")
-                    }
-                  >
-                    {formatUsd(usd)}
-                  </span>
-                )}
-              </p>
-            )}
-            {/* Wrapped SOSO is spending money too. Named on its own line rather
-                than added in: it is a different token. And said plainly what
-                it is, because a seller who accepts an offer is PAID in it — the
-                SOSO they expected never arrives as SOSO, and "+ 4 WSOSO" alone
-                did not tell them that was their sale. */}
-            {wsoso > 0n ? (
-              <div className="ph-wrapped-block">
-                <p className="ph-wrapped">
-                  <span className="ph-wrapped-amount" title={`${formatSoso(wsoso, 18)} WSOSO`}>
-                    + {formatSosoFixed(wsoso)}
-                  </span>
-                  <span className="ph-wrapped-unit">WSOSO</span>
-                  {own ? (
-                    <button type="button" className="ph-link" onClick={() => setUnwrapping(true)}>
-                      {t("Unwrap to SOSO")}
-                    </button>
-                  ) : null}
-                </p>
-                <p className="ph-wrapped-note">
-                  {t("Wrapped SOSO, worth exactly 1 SOSO each. Offers are made in it, and an offer you accept pays you in it.")}
-                </p>
-              </div>
-            ) : null}
-            {unwrapping ? <UnwrapDialog onClose={() => setUnwrapping(false)} /> : null}
-            {/* Only while the balance reads 0.00: the question an empty wallet
-                raises, answered where it is raised — and only to its holder. */}
-            {own ? <WhereIsMySoso balance={balance} /> : null}
-          </dd>
-        </div>
-
-        <div className="ph-stat">
-          <dt title={t("Each piece at the cheapest ask for its tier, or its collection's where it has no tier")}>
-            {t("At floor")}
-          </dt>
-          <dd className="ph-fig">
-            {nfts === undefined ? (
-              <span className="skeleton ph-fig-wait" />
-            ) : (
-              <Soso size={14}>{formatSosoFixed(nfts.total)}</Soso>
-            )}
-          </dd>
-          <dd className="ph-note">
-            {nfts === undefined
-              ? " "
-              : nfts.unpriced > 0
-                ? t("{count} without a floor, not counted", { count: formatCount(BigInt(nfts.unpriced)) })
-                : t("Cheapest asks, by tier")}
-          </dd>
-        </div>
-
-        <div className="ph-stat">
-          <dt>{t("Listed")}</dt>
-          <dd className="ph-fig">
-            {formatCount(BigInt(listed))}
-            {pieces > 0 ? <span className="ph-fig-of"> {t("of {count}", { count: formatCount(BigInt(pieces)) })}</span> : null}
-          </dd>
-          <dd className="ph-note">
-            {listed > 0 ? (
-              <>
-                <Soso size={11}>{formatSosoFixed(asking)}</Soso> {t("asking")}
-              </>
-            ) : (
-              t("Nothing for sale")
-            )}
-          </dd>
-        </div>
-
-        {offers === undefined ? null : (
-          <div className={`ph-stat${offers.count !== undefined && offers.count > 0 ? " is-live" : ""}`}>
-            <dt>{offers.label}</dt>
-            <dd className="ph-fig">
-              {offers.count === undefined ? (
-                <span className="skeleton ph-fig-wait" aria-label={t("Checking")} role="status" />
-              ) : (
-                formatCount(BigInt(offers.count))
-              )}
-            </dd>
-            <dd className="ph-note">
-              {offers.count === undefined ? (
-                t("Checking…")
-              ) : offers.count === 0 ? (
-                t("None right now")
-              ) : (
-                <>
-                  {offers.best === undefined ? null : (
-                    <>
-                      {t("Best")}{" "}
-                      <Soso size={11} unit={currencyLabel(offers.best.currency)}>
-                        {formatSosoFixed(offers.best.price)}
-                      </Soso>
-                    </>
-                  )}
-                  {offers.onOpen === undefined ? null : (
-                    <button type="button" className="ph-link" onClick={offers.onOpen}>
-                      {t("Review")}
-                    </button>
-                  )}
-                </>
-              )}
-            </dd>
-          </div>
+      <div className="ph-money">
+        {usd === undefined ? null : (
+          <span
+            className="ph-usd"
+            title={
+              wsoso > 0n
+                ? t("{soso} SOSO + {wsoso} WSOSO, at CoinGecko's current SOSO price", {
+                    soso: formatSosoFixed(balance ?? 0n),
+                    wsoso: formatSosoFixed(wsoso),
+                  })
+                : t("At CoinGecko's current SOSO price")
+            }
+          >
+            {formatUsd(usd)}
+          </span>
         )}
-      </dl>
+
+        {balance === undefined ? (
+          <span className="skeleton ph-fig-wait" aria-label={t("Loading balance")} role="status" />
+        ) : (
+          <span className="ph-fig" title={`${formatSoso(balance, 18)} SOSO`}>
+            <span className="ph-hidden">{t("Balance")} </span>
+            <Soso size={14}>{formatBalance(balance)}</Soso>
+          </span>
+        )}
+
+        {/* Wrapped SOSO is spending money too, named apart because it is a
+            different token. The dialog says what it is: a seller who accepts
+            an offer is PAID in it, and the SOSO they expected never arrives
+            as SOSO. */}
+        {wsoso > 0n ? (
+          <span className="ph-fig" title={`${formatSoso(wsoso, 18)} WSOSO`}>
+            <Soso size={14} unit="WSOSO">
+              {formatBalance(wsoso)}
+            </Soso>
+            {pending !== undefined ? (
+              <UnwrapProgress pending={pending} />
+            ) : own ? (
+              <button type="button" className="ph-unwrap" title={t("Unwrap to SOSO")} onClick={() => setUnwrapping(true)}>
+                {t("Unwrap")}
+              </button>
+            ) : null}
+          </span>
+        ) : null}
+        {unwrapping ? <UnwrapDialog onClose={() => setUnwrapping(false)} /> : null}
+
+        {/* Only while the balance is empty: the question an empty wallet
+            raises, answered where it is raised — and only to its holder. */}
+        {own ? <WhereIsMySoso balance={balance} /> : null}
+      </div>
     </section>
   );
 }

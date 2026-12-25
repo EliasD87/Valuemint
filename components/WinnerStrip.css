@@ -17,7 +17,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: var(--step-2);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -119,7 +119,7 @@
 .wcard-place {
   font-family: var(--display);
   font-size: var(--step-4);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 0.9;
   letter-spacing: -0.03em;
   color: var(--ink-3);

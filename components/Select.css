@@ -126,6 +126,83 @@
   bottom: calc(100% + 6px);
 }
 
+/* With a search box: the box stays put and the list under it scrolls. */
+.sel-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sel-search {
+  flex: none;
+  position: relative;
+  margin-bottom: 0.3rem;
+}
+
+.sel-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.sel-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 0.6rem 0 2.1rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+}
+
+.sel-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.sel-search input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+/* No scrollbar: a row cut by the edge already says there is more. */
+.sel-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.sel-list::-webkit-scrollbar {
+  display: none;
+}
+
+.sel-none {
+  margin: 0;
+  padding: 0.7rem 0.6rem 0.9rem;
+  color: var(--ink-3);
+  font-size: var(--step--1);
+}
+
+@media (max-width: 700px) {
+  /* iOS zooms the page into any field set smaller than this. */
+  .sel-search input {
+    min-height: 42px;
+    font-size: 16px;
+  }
+}
+
 /* ------------------------------------------------------------- options */
 
 .sel-option {
@@ -163,6 +240,54 @@
 .sel-option-label {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The picture in a list of pieces: 44px in the menu, 28px in the closed box. */
+.sel-art {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.sel-art img {
+  object-fit: cover;
+}
+
+.sel-trigger .sel-art {
+  width: 28px;
+  height: 28px;
+  border-radius: calc(var(--r-sm) - 2px);
+}
+
+.sel-trigger:has(.sel-art) {
+  padding-left: 0.45rem;
+}
+
+.sel-trigger:has(.sel-art) .sel-value {
+  margin-right: auto;
+}
+
+.sel-option:has(.sel-art) {
+  gap: 0.7rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+}
+
+/* A piece's number is what is being chosen, so it is never the part cut. */
+.sel-option:has(.sel-art) .sel-option-label {
+  flex: 1 0 auto;
+}
+
+.sel-option:has(.sel-art) .sel-option-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -230,7 +230,7 @@
 }
 
 .brand-name {
-  font-family: var(--display);
+  font-family: var(--wordmark);
   font-optical-sizing: auto;
   font-size: var(--step-1);
   font-weight: 800;
@@ -332,22 +332,74 @@
   background: var(--accent);
 }
 
+/*
+ * One height for everything in the row, and one frame.
+ *
+ * Search, language and theme were a ring, a pill and a switch, each with its
+ * own outline and height (34, 26, 26) beside a fourth outline around the
+ * wallet, so nothing led. The three are utilities and are now bare until
+ * pointed at; the wallet is the only thing drawn as an object.
+ */
 .header-actions {
+  --ctl: 36px;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 2px;
   margin-left: auto;
   /* So the wallet pill inside can give way rather than pushing the header
      wider than the window. See the note on `.wallet` in Wallet.css. */
   min-width: 0;
 }
 
+/* The utilities sit together; the wallet and the menu button stand clear. */
+.header-actions > .btn,
+.header-actions > .wallet,
+.header-actions > .wallet-wrong-group,
+.header-actions > .menu-button {
+  margin-left: 0.5rem;
+}
+
+.header-actions > .btn,
+.header-actions > .wallet-wrong-group .btn {
+  height: var(--ctl);
+  padding-block: 0;
+}
+
+/* The bare controls: search, language and theme, here and in the drawer. */
+.search-trigger,
+.lang-switch,
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  height: var(--ctl, 36px);
+  min-width: var(--ctl, 36px);
+  padding: 0;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  transition: color var(--fast), background var(--fast);
+}
+
+.search-trigger:hover,
+.lang-switch:hover,
+.theme-toggle:hover {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+
+.lang-switch {
+  padding-inline: 0.55rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+  line-height: 1;
+}
+
 /* ========================================================== compact header */
 
 /**
- * Below 1180px the primary links do not fit, and they move into the drawer.
+ * Below 960px the primary links do not fit, and they move into the drawer.
  * (940 for a while, which was wrong for every viewport up to ~1190 — see the
- * "1180, not 940" note further down.)
+ * "960" note further down.)
  *
  * The drawer is the *only* phone navigation. It replaced a bottom tab bar that
  * carried four of the nine: two navigations on screen at once meant every
@@ -563,15 +615,17 @@
 .drawer-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  gap: 2px;
   flex: none;
-  padding: 0.85rem 1.15rem;
+  /* Less on the left: the bare controls carry their own inset, so this lines
+     their glyphs up with the links above. */
+  padding: 0.6rem 1.15rem 0.6rem 0.9rem;
   border-top: 1px solid var(--line);
   background: var(--surface-2);
 }
 
 .drawer-chain {
+  margin-left: auto;
   font-size: var(--step--3);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -597,7 +651,7 @@
 }
 
 /**
- * 1180, not 940.
+ * 960. It was 1180, and before that 940.
  *
  * The nine-link nav measures 802px on its own, and with the wordmark and the
  * actions the bar needs about 1190px. The drawer used to take over at 940,
@@ -613,8 +667,36 @@
  *
  * Both of those are fixed directly - the link is `nowrap`, the pill stacks -
  * but neither creates room that was never there. This does.
+ 
+ *
+ * 960 now (owner, 2026-12-25). MetaMask and others open as a side panel that
+ * takes about 400px, so a laptop's page dropped into the drawer every time a
+ * wallet was opened. The nav is shorter than it was, and between here and 1180
+ * it closes up (below) rather than going away.
  */
-@media (max-width: 1180px) {
+@media (min-width: 961px) and (max-width: 1180px) {
+  .header-inner {
+    gap: 0.9rem;
+  }
+
+  .nav {
+    gap: 1rem;
+  }
+
+  .brand {
+    margin-right: 0.25rem;
+  }
+}
+
+/* The picture and the balance still say whose wallet it is. */
+@media (min-width: 961px) and (max-width: 1080px) {
+  .wallet-trigger .wallet-addr,
+  .wallet-trigger .wallet-rule {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
   .header-inner {
     gap: 0.6rem;
   }
@@ -636,7 +718,7 @@
   }
 }
 
-@media (min-width: 1181px) {
+@media (min-width: 961px) {
   .menu-scrim,
   .drawer {
     display: none;
@@ -663,20 +745,18 @@
  * Phones: a compact header row (2026-10-18).
  *
  * The bar is 58px here (`--header-h` in tokens.css), so the controls come down
- * with it: 34px for the wallet button, 34px for the menu, 32px for search. The
+ * with it: 34px for search, the wallet button and the menu. The
  * transparent 44px hit areas further down still apply, so nothing got harder to
- * tap; only the drawn size changed.
+ * tap; only the drawn size changed. `--ctl` carries it to all but the menu.
  */
 @media (max-width: 700px) {
-  .header-actions > .btn {
-    min-height: 34px;
-    padding: 0.35rem 0.85rem;
-    font-size: 0.78rem;
+  .header-actions {
+    --ctl: 34px;
   }
 
-  .header-actions .wallet-trigger {
-    min-height: 34px;
-    padding: 0.25rem 0.7rem;
+  .header-actions > .btn {
+    padding-inline: 0.85rem;
+    font-size: 0.78rem;
   }
 
   .menu-button {
@@ -687,11 +767,6 @@
   .menu-button svg {
     width: 18px;
     height: 18px;
-  }
-
-  .search-trigger {
-    width: 32px;
-    height: 32px;
   }
 
   .brand-mark {
@@ -730,7 +805,6 @@
  * overlap only move the ambiguity somewhere harder to see.
  */
 .header .brand,
-.header-actions > .theme-toggle,
 .header-actions > .btn,
 .header-actions > .menu-button,
 .header-actions .wallet-trigger {
@@ -741,7 +815,6 @@
    its dropdown are stacked 6.4px apart. A 44px area on each of those would
    overlap its neighbours. */
 .header .brand::after,
-.header-actions > .theme-toggle::after,
 .header-actions > .btn::after,
 .header-actions > .menu-button::after,
 .header-actions .wallet-trigger::after {
@@ -893,7 +966,7 @@
 }
 
 .footer-name {
-  font-family: var(--display);
+  font-family: var(--wordmark);
   font-size: clamp(1.5rem, 2.2vw, 1.9rem);
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -913,7 +986,7 @@
 
 .footer-statement {
   font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
   max-width: 22ch;
@@ -1138,52 +1211,18 @@
 
 /* ============================================================= theme switch */
 
-.theme-toggle {
-  flex: none;
-  padding: 0;
-  border-radius: var(--r-pill);
-  line-height: 0;
+/*
+ * Both glyphs are always in the markup and the palette picks one, so a page
+ * restored in dark paints the moon from the first frame instead of a sun that
+ * corrects itself once React has mounted.
+ */
+.theme-toggle .theme-moon,
+:root[data-theme="dark"] .theme-toggle .theme-sun {
+  display: none;
 }
 
-.theme-toggle-track {
+:root[data-theme="dark"] .theme-toggle .theme-moon {
   display: block;
-  width: 46px;
-  height: 26px;
-  padding: 3px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong);
-  background: var(--paper-3);
-  transition: background var(--fast), border-color var(--fast);
-}
-
-.theme-toggle:hover .theme-toggle-track {
-  border-color: var(--ink-3);
-}
-
-.theme-toggle-thumb {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-sm);
-  /* Travel = track width - padding*2 - borders - thumb. */
-  transform: translateX(0);
-  transition: transform var(--med), color var(--fast), background var(--fast);
-}
-
-.theme-toggle-thumb[data-dark] {
-  transform: translateX(20px);
-  background: var(--ink);
-  color: var(--paper);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-toggle-thumb {
-    transition: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1327,6 +1366,23 @@
   background: var(--surface-2);
 }
 
+/* A group of plain labels: the wallet menu's rows, and no wider than it needs. */
+.nav-menu.is-plain {
+  gap: 0;
+  width: 9rem;
+  padding: 4px;
+}
+
+.nav-menu.is-plain .nav-menu-link {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border-radius: calc(var(--r-md) - 4px);
+}
+
+.nav-menu.is-plain .nav-menu-label {
+  font-weight: 500;
+}
+
 .nav-menu-text {
   display: flex;
   flex-direction: column;
@@ -1432,28 +1488,8 @@
   opacity: 1;
 }
 
-/* 中文 / EN (2026-11-10): a quiet pill beside the theme switch, the same height. */
-.lang-switch {
-  flex: none;
-  height: 26px;
-  padding: 0 0.6rem;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong);
-  background: var(--paper-3);
-  color: var(--ink-2);
-  font-size: var(--step--2);
-  font-weight: 600;
-  line-height: 1;
-  transition: border-color var(--fast), color var(--fast);
-}
-
-.lang-switch:hover {
-  border-color: var(--ink-3);
-  color: var(--ink);
-}
-
 /* On phones it moves into the drawer with the theme switch. */
-@media (max-width: 1180px) {
+@media (max-width: 960px) {
   .header-actions > .lang-switch {
     display: none;
   }

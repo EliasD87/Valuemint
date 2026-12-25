@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useBalance } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { useHoldings } from "@/hooks/useHoldings";
 import { useFloors } from "@/hooks/useFloors";
 import { useOrdersBy } from "@/hooks/useSeaportOrders";
-import { PortfolioHeader, type HeaderOffers } from "@/components/PortfolioHeader";
+import { PortfolioHeader } from "@/components/PortfolioHeader";
 import { PortfolioHoldings } from "@/components/PortfolioHoldings";
 import { HoldingsScan } from "@/components/HoldingsScan";
 import { OfferInbox, type InboxSummary } from "@/components/OfferInbox";
@@ -18,7 +18,6 @@ import { CREATE_ENABLED } from "@/config/features";
 import { HOLDINGS_FOCUS_EVENT, anchoredCollection } from "@/lib/anchors";
 import { floorForTier } from "@/lib/floors";
 import { formatCount } from "@/lib/format";
-import { valueAtFloor } from "@/lib/portfolioValue";
 import { useT } from "@/lib/i18n";
 import "@/styles/activity.css";
 
@@ -66,7 +65,7 @@ export function PortfolioView({
   const tr = useT();
   const { tokens, collections, unlistable, pending, expected, held, isDiscovering, isLoading } =
     useHoldings(address);
-  const { data: balance } = useBalance({ address });
+  const { data: balance } = useBalance({ address, query: { refetchInterval: 15_000 } });
   const { offers: made } = useOrdersBy(address);
 
   /**
@@ -76,7 +75,7 @@ export function PortfolioView({
    * Query collapses the identical key against the order book this page already
    * reads for its own listings.
    */
-  const { floorFor, tierRowsFor, isLoading: floorsLoading } = useFloors();
+  const { floorFor, tierRowsFor } = useFloors();
 
   /**
    * Accepting an offer changes everything this page reads at once: the piece
@@ -124,41 +123,7 @@ export function PortfolioView({
     };
   }, []);
 
-  const collectionCount = useMemo(
-    () => new Set(tokens.map((t) => t.collection.toLowerCase())).size,
-    [tokens],
-  );
-  const listed = tokens.filter((t) => t.listing !== undefined);
-  const asking = listed.reduce((sum, t) => sum + (t.listing?.price ?? 0n), 0n);
   const holdingsLoading = isDiscovering || (isLoading && tokens.length === 0);
-
-  /**
-   * Every piece at its floor, by the same rule its card uses.
-   *
-   * Withheld until the floors and the first holdings have landed: a total
-   * summed from half-loaded data is a number that is confidently wrong for a
-   * second and then jumps, and a placeholder says "counting" honestly.
-   */
-  const nfts =
-    floorsLoading || (isLoading && tokens.length === 0)
-      ? undefined
-      : valueAtFloor(tokens, (t) =>
-          floorForTier(t.tier, tierRowsFor(t.collection), floorFor(t.collection)),
-        );
-
-  const openOffers = () => {
-    setTab("offers");
-    tabsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
-
-  const headerOffers: HeaderOffers = own
-    ? {
-        label: tr("Offers received"),
-        ...(inbox.checking ? {} : { count: inbox.count }),
-        ...(inbox.best === undefined ? {} : { best: inbox.best }),
-        onOpen: openOffers,
-      }
-    : { label: tr("Offers made"), count: made.length, onOpen: openOffers };
 
   /** What the Offers tab wears: the money waiting on you, or a stranger's bids out. */
   const offersBadge = own ? (inbox.checking ? 0 : inbox.count) : made.length;
@@ -187,16 +152,10 @@ export function PortfolioView({
     <section className="page section pf">
       <PortfolioHeader
         address={address}
-        pieces={tokens.length}
-        collections={collectionCount}
-        listed={listed.length}
-        asking={asking}
         own={own}
         heading={heading}
-        offers={headerOffers}
         {...(extra === undefined ? {} : { extra })}
         {...(balance?.value === undefined ? {} : { balance: balance.value })}
-        {...(nfts === undefined ? {} : { nfts })}
       />
 
       <div
@@ -363,8 +322,8 @@ export function PortfolioView({
       >
         {/* Costs no extra requests: the activity scan is global and already
             running for the market, so this is the same rows filtered to one
-            address. Twenty here, the rest on /activity. */}
-        <MyTrades address={address} own={own} limit={20} title={own ? "Your trades" : "Trades"} />
+            address. Ten to a page. */}
+        <MyTrades address={address} own={own} title={own ? "Your trades" : "Trades"} />
       </div>
     </section>
   );

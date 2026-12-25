@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useBlockNumber } from "wagmi";
 import { useActivity, type ActivityRow } from "@/hooks/useActivity";
 import { useAllCollections } from "@/hooks/useAllCollections";
-import { deployment } from "@/config/contracts";
-import { formatSosoFixed, shortAddress, timeAgo, timeAgoShort, tinyAddress } from "@/lib/format";
+import { formatSosoFixed, shortAddress, tinyAddress } from "@/lib/format";
 import { Soso } from "@/components/Soso";
-import { ArrowRight } from "@/components/Arrows";
+import { Pager, usePages } from "@/components/Pager";
+import { EventTag, When, type TradeEvent } from "@/components/TradeCells";
+import { avatarFor } from "@/config/covers";
+import { stillUrl } from "@/lib/media";
 import { useT } from "@/lib/i18n";
 import "@/styles/activity.css";
 
@@ -42,37 +44,19 @@ import "@/styles/activity.css";
  * honest part, which is how many trades settled.
  */
 
-/** ValueChain's block time, measured. Only used to date a row, never to price one. */
-const SECONDS_PER_BLOCK = 2.065;
-
 /** Same event, different word depending on which side you were. */
-function describe(row: ActivityRow, me: string): { label: string; tone: "in" | "out" | "flat" } {
-  const iAmFrom = row.from?.toLowerCase() === me;
-
-  if (row.kind === "sale") {
-    return iAmFrom ? { label: "Sold", tone: "in" } : { label: "Bought", tone: "out" };
-  }
-  if (row.kind === "listed") return { label: "Listed", tone: "flat" };
-  if (row.kind === "offer") return { label: "Offered", tone: "flat" };
-  return { label: "Cancelled", tone: "flat" };
+function eventOf(row: ActivityRow, me: string): TradeEvent {
+  if (row.kind === "sale") return row.from?.toLowerCase() === me ? "sold" : "bought";
+  return row.kind;
 }
 
 export function MyTrades({
   address,
-  /** Ten here too, for the same reason. The rest live at `/activity?wallet=me`. */
-  limit = 10,
-  /** True on `/activity` itself: every row, and no link back to itself. */
-  full = false,
   title = "Your trades",
-  bare = false,
   own = true,
 }: {
   address: `0x${string}` | undefined;
-  limit?: number;
-  full?: boolean;
   title?: string;
-  /** Render only the list, for a panel that owns the frame and the title. */
-  bare?: boolean;
   /**
    * The viewer holds `address`. False on somebody else's /address page, where
    * "You" on every row would name the wrong person and the empty-state copy
@@ -117,9 +101,10 @@ export function MyTrades({
     return { bought, sold };
   }, [rows, me]);
 
+  const { shown, top, pager } = usePages(rows, me);
+
   if (address === undefined) return null;
 
-  const shown = full ? rows : rows.slice(0, limit);
   const settled = totals.bought + totals.sold;
 
   const summary =
@@ -152,115 +137,107 @@ export function MyTrades({
         </p>
       ) : (
         /*
-         * A real table, two lines to a row.
+         * One fact to a column, one line of them to a row:
          *
-         * Each row used to be a grid of its own that wrapped wherever it ran
-         * out of room — the time under the kind on one row, the counterparty
-         * floating right on the next — so no two rows put anything in the same
-         * place. A table sizes every column to its widest cell across ALL rows,
-         * so the columns hold; and the 21rem this lives in is too narrow for
-         * six of them, so each column carries two related facts, one above the
-         * other, and every row has the same shape:
+         *   Event     Item                  Price   From / To          When
+         *   ↙ Bought  ▣ #2485               53.00   from 0xb6…23bA   1m ago
+         *               Cybereator
          *
-         *   Item                    Price   From / To
-         *   ● Sold  #12           2500.00   You
-         *     ValueChain Genesis   1d ago   0x15…34A7
+         * It was three columns of two stacked facts, built for a 21rem sidebar
+         * this no longer lives in: across a full page that left the price a
+         * screen away from the piece, and "You" down every row. The event is a
+         * tag with its own icon, so a sale and a purchase differ at a glance
+         * and not only by a word.
          *
-         * The event shares the item's column rather than having its own: a
-         * fourth column left the item 40px, which cut every collection name
-         * to three letters.
+         * Narrow, the event moves in beside the number and the time goes under
+         * the price; the other party is left out, a tap away on the piece.
          */
         <div className="tr-scroll">
           <table className="tr-table tr-trades">
             <thead>
               <tr>
+                <th scope="col" className="tr-wide">
+                  {t("Event")}
+                </th>
                 <th scope="col">{t("Item")}</th>
                 <th scope="col" className="tr-num">
                   {t("Price")}
                 </th>
-                <th scope="col">{t("From / To")}</th>
+                <th scope="col" className="tr-wide">
+                  {t("From / To")}
+                </th>
+                <th scope="col" className="tr-num tr-wide">
+                  {t("When")}
+                </th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => {
-                const { label, tone } = describe(r, me);
-                const at =
-                  head === undefined
-                    ? undefined
-                    : Math.floor(Date.now() / 1000) -
-                      Number(head - r.blockNumber) * SECONDS_PER_BLOCK;
-                const ago = at === undefined ? undefined : timeAgoShort(at);
+                const event = eventOf(r, me);
+                const name = nameFor(r.collection);
+                const art = avatarFor(r.collection);
+                const when = <When block={r.blockNumber} head={head} />;
 
                 return (
                   <tr key={`${r.blockNumber}-${r.logIndex}-${r.kind}-${r.tokenId}`}>
+                    <td className="tr-wide">
+                      <EventTag event={event} />
+                    </td>
+
                     <td className="tr-item">
-                      <span className="tr-l1">
-                        {/* A settled trade takes its side (in/out); everything
-                            else takes its own kind, so Listed, Offered and
-                            Cancelled each get their own dot. */}
-                        <span className={`act-kind act-kind-${r.kind === "sale" ? tone : r.kind}`}>
-                          {t(label)}
+                      <span className="tr-what">
+                        {/* The collection's picture, one of our own files: a
+                            piece's own art would be a read per row. */}
+                        <span className="tr-thumb" aria-hidden="true">
+                          {art === undefined ? null : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={stillUrl(art, 96)} alt="" loading="lazy" decoding="async" />
+                          )}
                         </span>
-                        {r.collectionOffer === true ? (
-                          /* Any piece or a trait: no single token, so no "#0" and no link. */
-                          <span className="tr-piece" title={nameFor(r.collection)}>
-                            {t("Collection offer")}
+                        <span className="tr-names">
+                          <span className="tr-l1">
+                            {r.collectionOffer === true ? (
+                              /* Any piece or a trait: no single token, so no "#0" and no link. */
+                              <span className="tr-piece">{t("Collection offer")}</span>
+                            ) : (
+                              <Link
+                                className="tr-piece"
+                                href={`/token/${r.collection}/${r.tokenId}`}
+                                prefetch={false}
+                              >
+                                #{r.tokenId.toString()}
+                              </Link>
+                            )}
+                            {r.amount > 1n ? (
+                              <span className="act-amount">&times;{r.amount.toString()}</span>
+                            ) : null}
+                            <span className="tr-narrow">
+                              <EventTag event={event} />
+                            </span>
                           </span>
-                        ) : (
-                          <Link
-                            className="tr-piece"
-                            href={`/token/${r.collection}/${r.tokenId}`}
-                            prefetch={false}
-                            title={nameFor(r.collection)}
-                          >
-                            #{r.tokenId.toString()}
-                          </Link>
-                        )}
-                      </span>
-                      <span className="tr-l2 tr-coll" title={nameFor(r.collection)}>
-                        {nameFor(r.collection)}
+                          <span className="tr-l2 tr-coll" title={name}>
+                            {name}
+                          </span>
+                        </span>
                       </span>
                     </td>
 
-                    {/* Price over when. The time sat beside the collection and
-                        cut "ValueChain Genesis" to "ValueCha…"; under the
-                        price it has a line to itself. */}
                     <td className="tr-num">
-                      <span className="tr-l1 tr-l1-end">
-                        {r.price === undefined ? (
-                          <span className="dim">&mdash;</span>
-                        ) : (
-                          <span className="tr-price">
-                            <Soso size={13}>{formatSosoFixed(r.price)}</Soso>
-                          </span>
-                        )}
-                        {r.amount > 1n ? (
-                          <span className="act-amount">&times;{r.amount.toString()}</span>
-                        ) : null}
-                      </span>
-                      <a
-                        className="tr-l2 tr-when"
-                        href={`${deployment.explorer}/block/${r.blockNumber.toString()}`}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        title={`${at === undefined ? "" : `${timeAgo(at)} · `}${t("block #{block}", { block: r.blockNumber.toString() })}`}
-                      >
-                        {ago === undefined
-                          ? `#${r.blockNumber.toString()}`
-                          : ago === "now"
-                            ? t("just now")
-                            : t("{ago} ago", { ago })}
-                      </a>
+                      {r.price === undefined ? (
+                        <span className="dim">&mdash;</span>
+                      ) : (
+                        <span className="tr-price">
+                          <Soso size={13}>{formatSosoFixed(r.price)}</Soso>
+                        </span>
+                      )}
+                      <span className="tr-l2 tr-narrow">{when}</span>
                     </td>
 
-                    <td className="tr-parties">
-                      <span className="tr-l1">
-                        <Party address={r.from} me={me} self={own ? t("You") : t("This wallet")} />
-                      </span>
-                      <span className="tr-l2">
-                        <Party address={r.to} me={me} self={own ? t("You") : t("This wallet")} />
-                      </span>
+                    <td className="tr-parties tr-wide">
+                      <Party event={event} from={r.from} to={r.to} />
                     </td>
+
+                    <td className="tr-num tr-wide">{when}</td>
                   </tr>
                 );
               })}
@@ -269,37 +246,12 @@ export function MyTrades({
         </div>
       )}
 
-      {!full && rows.length > shown.length ? (
-        <Link
-          className="btn btn-sm btn-block act-all"
-          href={own ? "/activity?wallet=me" : `/activity?wallet=${address}`}
-        >
-          {t("See all {count} events", { count: rows.length })}
-          <ArrowRight />
-        </Link>
-      ) : null}
+      <Pager {...pager} />
     </>
   );
 
-  /**
-   * Inside somebody else's panel: no frame and no title of its own.
-   *
-   * The portfolio shows this and the standing offers in ONE panel with a switch
-   * between them, and a panel inside a panel is the card-in-a-card the tables
-   * on this site were being rebuilt to get rid of. The summary still shows,
-   * because it is the one figure this view has that the other does not.
-   */
-  if (bare) {
-    return (
-      <>
-        {summary === null ? null : <p className="act-summary">{summary}</p>}
-        {body}
-      </>
-    );
-  }
-
   return (
-    <div className="act-panel act-panel-standalone">
+    <div className="act-panel tr-panel" ref={top}>
       <div className="act-head">
         <p className="act-title">{t(title)}</p>
         {summary === null ? null : <span className="act-count">{summary}</span>}
@@ -310,28 +262,30 @@ export function MyTrades({
 }
 
 /**
- * One side of an event: the wallet this history is about, the other wallet,
- * or nobody.
+ * Who was on the other side, and which way it went.
  *
- * A word rather than the subject's own address, because every row has it on
- * one side and a column of the same address repeated is noise that hides the
- * other party. "You" on your own history, "This wallet" on somebody else's.
- * Nobody is a dash: a listing has a maker and no taker until it sells.
+ * Only the other side: this is one wallet's history, and its own name on every
+ * row hid the address that changes. Nobody is a dash: a listing has a maker
+ * and no taker until it sells.
  */
 function Party({
-  address,
-  me,
-  self,
+  event,
+  from,
+  to,
 }: {
-  address: `0x${string}` | undefined;
-  me: string;
-  self: string;
+  event: TradeEvent;
+  from: `0x${string}` | undefined;
+  to: `0x${string}` | undefined;
 }) {
-  if (address === undefined) return <span className="dim">&mdash;</span>;
-  if (address.toLowerCase() === me) return <span className="tr-you">{self}</span>;
+  const t = useT();
+  const other = event === "bought" ? from : event === "sold" ? to : undefined;
+  if (other === undefined) return <span className="dim">&mdash;</span>;
   return (
-    <Link className="tr-addr" href={`/address/${address}`} title={address}>
-      {tinyAddress(address)}
-    </Link>
+    <>
+      <span className="tr-way">{event === "bought" ? t("from") : t("to")}</span>{" "}
+      <Link className="tr-addr" href={`/address/${other}`} title={other}>
+        {tinyAddress(other)}
+      </Link>
+    </>
   );
 }

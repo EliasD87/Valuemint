@@ -6,7 +6,7 @@ import { Art } from "@/components/Art";
 import { WarmLink } from "@/components/WarmLink";
 import { Soso } from "@/components/Soso";
 import { TopCollections } from "@/components/TopCollections";
-import { FEATURED } from "@/config/featured";
+import { FEATURED, MAIN_COLLECTIONS } from "@/config/featured";
 import { BAND_ART, CASCADE, WALLET_ART } from "@/config/exploreStory";
 import { coverFor } from "@/config/covers";
 import { formatCount, formatSoso } from "@/lib/format";
@@ -147,19 +147,33 @@ function mintedShare(minted: bigint | undefined, cap: bigint | undefined): numbe
   return Number((minted * 10_000n) / cap) / 10_000;
 }
 
+/** The collections this rail may show; everything else that is minting is on /mint. */
+const USUAL: ReadonlySet<string> = new Set(MAIN_COLLECTIONS.map((a) => a.toLowerCase()));
+
 function Mints({ collections }: { collections: readonly CollectionSummary[] }) {
   const rail = useRef<HTMLDivElement>(null);
 
-  /** Closest to selling out first, then cheapest: the one worth acting on today leads. */
+  const open = useMemo(
+    () => collections.filter((c) => c.publicMintEnabled === true && (c.publicMintRemaining ?? 0n) > 0n),
+    [collections],
+  );
+
+  /**
+   * Closest to selling out first, then cheapest: the one worth acting on today leads.
+   *
+   * Only the usual collections (owner, 2026-12-25). A newly created one has no
+   * cover of ours, so its card sat empty here; it joins by being added to
+   * `MAIN_COLLECTIONS`, the same as on /collections.
+   */
   const mintable = useMemo(
     () =>
-      collections
-        .filter((c) => c.publicMintEnabled === true && (c.publicMintRemaining ?? 0n) > 0n)
+      open
+        .filter((c) => USUAL.has(c.address.toLowerCase()))
         .sort((a, b) => {
           const d = mintedShare(b.totalSupply, b.maxSupply) - mintedShare(a.totalSupply, a.maxSupply);
           return d !== 0 ? d : Number((a.mintPrice ?? 0n) - (b.mintPrice ?? 0n));
         }),
-    [collections],
+    [open],
   );
 
   /** Only once the mint settings have actually been read: before that, every collection looks closed. */
@@ -170,6 +184,9 @@ function Mints({ collections }: { collections: readonly CollectionSummary[] }) {
 
   const scroll = (by: number) =>
     rail.current?.scrollBy({ left: by * rail.current.clientWidth * 0.8, behavior: "smooth" });
+
+  /* "Nothing is minting" would be untrue while a newer collection is. */
+  if (known && mintable.length === 0 && open.length > 0) return null;
 
   return (
     <section className="ex page">

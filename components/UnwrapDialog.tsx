@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatEther, parseEther } from "viem";
 import { useAccount } from "wagmi";
 import { useWsoso } from "@/hooks/useWsoso";
+import { useFollowUnwrap } from "@/hooks/usePendingUnwrap";
 import { useOwnOfferExposure } from "@/hooks/useSeaportOrders";
 import { deployment } from "@/config/contracts";
 import { formatSoso } from "@/lib/format";
@@ -45,6 +46,22 @@ export function UnwrapDialog({ onClose }: { onClose: () => void }) {
 
   const held = wsoso.balance;
   const free = held > committed ? held - committed : 0n;
+
+  /**
+   * Confirmed in the wallet: close, and let the balance itself show the rest.
+   * What is on screen behind this is the figure people are watching, so the
+   * waiting belongs there (`UnwrapProgress`) rather than in front of it. A
+   * refusal never gets a hash, so it stays here with its reason.
+   */
+  const follow = useFollowUnwrap();
+  const heldWhenSent = useRef(0n);
+  const sent = wsoso.hash;
+  useEffect(() => {
+    if (sent === undefined || address === undefined) return;
+    follow({ hash: sent, address, held: heldWhenSent.current });
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent]);
 
   const [amount, setAmount] = useState(() => (free > 0n ? formatEther(free) : ""));
   const [mounted, setMounted] = useState(false);
@@ -109,6 +126,9 @@ export function UnwrapDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="uw-body">
+          <p className="uw-note">
+            {t("Wrapped SOSO, worth exactly 1 SOSO each. Offers are made in it, and an offer you accept pays you in it.")}
+          </p>
           <dl className="uw-figures">
             <div>
               <dt>{t("Wrapped")}</dt>
@@ -179,7 +199,10 @@ export function UnwrapDialog({ onClose }: { onClose: () => void }) {
             type="button"
             className="btn btn-primary"
             disabled={wanted === 0n || wsoso.busy}
-            onClick={() => wsoso.unwrap(formatEther(wanted))}
+            onClick={() => {
+              heldWhenSent.current = held;
+              wsoso.unwrap(formatEther(wanted));
+            }}
           >
             {wsoso.busy
               ? t("Unwrapping…")

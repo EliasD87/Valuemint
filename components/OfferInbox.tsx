@@ -373,6 +373,21 @@ export function OfferInbox({
   );
 }
 
+/** "CybeReator #4042" already carries its number; saying it twice left room for neither. */
+function namesItself(token: { id: bigint; design?: string | undefined }): boolean {
+  return token.design?.endsWith(`#${token.id.toString()}`) === true;
+}
+
+function pieceName(token: { id: bigint; design?: string | undefined; collectionName: string }): string {
+  return namesItself(token) ? token.design! : `${token.design ?? token.collectionName} #${token.id.toString()}`;
+}
+
+/** The small picture of a held piece, from the fastest place that has it. */
+function artOf(image: string | undefined): string {
+  if (image === undefined) return "";
+  return bundledArtworkFor(image) ?? cachedArtwork(thumbnailFor(image) ?? image) ?? "";
+}
+
 /**
  * One offer, with the button that takes it.
  *
@@ -426,7 +441,7 @@ function InboxRow({
     if (fill.isSuccess && fill.hash !== undefined) {
       onSold({
         hash: fill.hash,
-        piece: `${token.design ?? token.collectionName} #${token.id.toString()}`,
+        piece: pieceName(token),
         price: offer.priceWei,
         net: sellerReceives(offer),
         currency: offer.currency,
@@ -442,7 +457,7 @@ function InboxRow({
 
   /* Refused before sending, or beaten to it on chain: tell the inbox, which outlives this row. */
   useEffect(() => {
-    const piece = `${token.design ?? token.collectionName} #${token.id.toString()}`;
+    const piece = pieceName(token);
     if (fill.blocked !== undefined) onGone({ key: `${offer.hash}:blocked`, piece, say: fill.blocked.say });
     else if (fill.reverted && fill.error !== null) onGone({ key: `${offer.hash}:reverted`, piece, say: fill.error.message });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -469,14 +484,15 @@ function InboxRow({
       <Link className="inbox-piece" href={`/token/${token.collection}/${token.id}`} prefetch={false}>
         <span className="inbox-thumb">
           {token.image !== undefined ? (
-            <Art src={bundledArtworkFor(token.image) ?? cachedArtwork(thumbnailFor(token.image) ?? token.image) ?? ""} alt="" sizes="56px" />
+            <Art src={artOf(token.image)} alt="" sizes="56px" />
           ) : (
             <span className="inbox-thumb-empty" aria-hidden="true" />
           )}
         </span>
         <span className="inbox-names">
           <b>
-            {token.design ?? token.collectionName} <span className="dim">#{token.id.toString()}</span>
+            {token.design ?? token.collectionName}{" "}
+            {namesItself(token) ? null : <span className="dim">#{token.id.toString()}</span>}
           </b>
           <span className="inbox-coll">{token.collectionName}</span>
         </span>
@@ -519,7 +535,8 @@ function InboxRow({
               options={row.choices.map((c) => ({
                 value: c.token.id.toString(),
                 label: `#${c.token.id.toString()}`,
-                note: c.token.design,
+                note: namesItself(c.token) ? undefined : c.token.design,
+                image: artOf(c.token.image),
               }))}
             />
           </span>

@@ -14,6 +14,7 @@ import { useDiscoveredCollections } from "@/hooks/useDiscovery";
 import { formatCount, formatSoso, shortAddress } from "@/lib/format";
 import { CollectionCard, CollectionCardSkeleton } from "@/components/CollectionCard";
 import { useCollectionArt } from "@/hooks/useCollectionArt";
+import "@/components/ShowMore.css";
 import "@/styles/collections.css";
 import { useFloors } from "@/hooks/useFloors";
 import { useT } from "@/lib/i18n";
@@ -237,8 +238,8 @@ export default function Collections() {
           {more.length === 0 ? null : (
             <>
               {showAll ? <div className="coll-grid coll-grid-more coll-rows">{more.map(card)}</div> : null}
-              <div className="coll-more">
-                <button type="button" className="btn" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              <div className="show-more">
+                <button type="button" className="show-more-btn" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
                   {showAll ? t("Show fewer") : t("See more ({count})", { count: more.length })}
                 </button>
               </div>

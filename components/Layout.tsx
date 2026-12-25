@@ -94,10 +94,23 @@ export function Layout({ children }: { children: ReactNode }) {
     Create is for everyone: approved creators (config/creators.ts) get the
     wizard there, everyone else the application form (owner, 2026-11-27).
     Manage only for approved creators.
+
+    A creator's two pages fold under More so the bar ends at Portfolio (owner,
+    2026-12-25). Everybody else has only Create, and it stays a plain link: a
+    menu holding one row is a click for nothing and saves no room.
   */
   const { address: viewer } = useAccount();
   const nav: NavEntry[] = canCreate(viewer)
-    ? [...NAV, { to: "/create", label: "Create" }, { to: "/manage", label: "Manage" }]
+    ? [
+        ...NAV,
+        {
+          label: "More",
+          items: [
+            { to: "/create", label: "Create" },
+            { to: "/manage", label: "Manage" },
+          ],
+        },
+      ]
     : [...NAV, { to: "/create", label: "Create" }];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -486,7 +499,11 @@ function NavMenu({ group, isActive }: { group: NavGroup; isActive: (item: NavIte
       </button>
 
       {open ? (
-        <div className="nav-menu" id={id}>
+        /* Labels alone want a small list; pictures and notes want the wide one. */
+        <div
+          className={`nav-menu${group.items.every((i) => i.note === undefined && i.thumb === undefined) ? " is-plain" : ""}`}
+          id={id}
+        >
           {group.items.map((item) => (
             <Link
               key={item.to}

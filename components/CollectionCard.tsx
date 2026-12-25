@@ -81,7 +81,12 @@ export function CollectionCard({ href, name, symbol, address, images, badge, sta
           art.map((src, i) => (
             // Decorative: the collection is named right below, so announcing
             // each thumbnail would only repeat it.
-            <span className="coll-cover-cell" key={`${src}-${i}`} aria-hidden="true">
+            <span
+              className="coll-cover-cell"
+              data-cutout={src.startsWith("/boxes/sobox/") ? "" : undefined}
+              key={`${src}-${i}`}
+              aria-hidden="true"
+            >
               <Art
                 src={src}
                 sizes="(max-width: 700px) 32vw, 160px"

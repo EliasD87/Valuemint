@@ -1,0 +1,71 @@
+/* One hairline across the page with the control sitting on it: the grid has
+   paused here, not ended. The figures are the footnote under it. */
+.show-more {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.show-more::before,
+.show-more::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+}
+
+.show-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--fast), border-color var(--fast);
+}
+
+.show-more-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--paper-hover);
+}
+
+.show-more-btn:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.show-more-btn svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-3);
+  transition: transform var(--fast);
+}
+
+.show-more-btn:hover:not(:disabled) svg {
+  transform: translateY(2px);
+}
+
+/* After the closing rule in the source, so it takes the row underneath. */
+.show-more-count {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .show-more-btn {
+    min-height: 44px;
+  }
+}

@@ -202,13 +202,6 @@
   }
 }
 
-/* The piece picker on a collection-wide offer: which one goes. */
-.inbox-pick {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--step--2);
-  padding: 0.25rem 0.4rem;
-}
-
 /* Checking, or none: the panel is there from the first paint. */
 .inbox-status {
   display: flex;
@@ -260,5 +253,8 @@
 .inbox-pick {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  font-size: var(--step--2);
+  font-variant-numeric: tabular-nums;
 }

@@ -51,6 +51,12 @@
   background: var(--paper-3);
 }
 
+/* The SoDEX boxes are see-through cut-outs, lit for white: on the dark theme's
+   panel they sank into it (owner, 2026-12-25). */
+.coll-cover-cell[data-cutout] {
+  background: var(--art-white);
+}
+
 .coll-cover img {
   width: 100%;
   height: 100%;
@@ -74,7 +80,7 @@
   font-family: var(--display);
   font-optical-sizing: auto;
   font-size: 2.1rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.04em;
   color: var(--ink-3);
 }
@@ -172,7 +178,7 @@
 
 .coll-cta h3 {
   font-size: var(--step-2);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 

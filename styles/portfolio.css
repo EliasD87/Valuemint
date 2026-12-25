@@ -1,13 +1,13 @@
 /*
  * A wallet, read in full: /portfolio and /address/…, both `PortfolioView`.
  *
- * Top to bottom: whose wallet and four figures (the header), three tabs, and
+ * Top to bottom: one line for whose wallet it is (the header), three tabs, and
  * under "Collected" the collections down the side with every piece in one
  * grid beside them. See the components for why each part is shaped as it is;
  * this file is how they look.
  *
  * Everything that is a thing ON the page is `--surface`; the page itself is
- * `--paper`. The stats band and the panels are the only cards. The side list
+ * `--paper`. The panels are the only cards. The side list
  * is not one — rows on the page, with the picked one lifted onto a surface —
  * because a card holding cards is what the tables here were rebuilt to avoid.
  */
@@ -37,14 +37,16 @@
 
 /* ========================================================= portfolio header
  *
- * See `components/PortfolioHeader.tsx`. Who, on the page itself; then one band
- * of four figures, the balance widest.
+ * See `components/PortfolioHeader.tsx`. One line on the page itself, no box:
+ * who on the left, what they can spend and what is waiting on the right.
  * ========================================================================= */
 
 .ph {
-  display: grid;
-  gap: 1.35rem;
-  margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.75rem;
 }
 
 /* ------------------------------------------------------------ identity */
@@ -53,21 +55,20 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.85rem 1rem;
+  gap: 0.6rem 0.75rem;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .ph-who {
-  display: grid;
-  gap: 0.1rem;
   min-width: 0;
-  flex: 1 1 14rem;
 }
 
 /* The page's heading, for screen readers and the outline only. On screen the
    address beside the wallet's own mark says whose portfolio this is, and a
    caption above it saying "Portfolio" was one more word to read. */
-.ph-title {
+.ph-title,
+.ph-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -88,19 +89,12 @@
 
 .ph-addr-text {
   margin-right: 0.35rem;
-  font-size: var(--step-2);
-  font-weight: 650;
+  font-size: var(--step-1);
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.ph-sub {
-  margin: 0;
-  font-size: var(--step--1);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Two small square buttons, the same size whether a link or a button. */
@@ -154,205 +148,72 @@
   text-decoration: none;
 }
 
-/* ---------------------------------------------------------- the band */
+/* ------------------------------------------------------------- money */
 
-/*
- * Four cells, hairlines between, the balance widest. The rules are the grid's
- * own gap showing the line colour behind it, so they meet without a border
- * being drawn twice.
- */
-.ph-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--line);
-  /* The cells run edge to edge; the corners clip them. */
-  overflow: hidden;
+/* Dollars, SOSO, WSOSO: one size, a hairline between each. */
+.ph-money {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.7rem;
+  font-size: var(--step-0);
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
-.ph-stat {
-  display: grid;
-  align-content: start;
-  gap: 0.35rem;
-  min-width: 0;
-  padding: 1.05rem 1.3rem 1.15rem;
-  background: var(--surface);
-}
-
-.ph-stat dt {
+.ph-usd,
+.ph-fig {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: var(--step--2);
-  font-weight: 600;
-  color: var(--ink-3);
-}
-
-.ph-stat dd {
-  margin: 0;
-  min-width: 0;
-}
-
-/* Offers waiting on the holder: one dot of the accent, which is reserved for
-   live state — and somebody's money on the table is exactly that. */
-.ph-stat.is-live dt::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.ph-fig {
-  font-size: var(--step-2);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  gap: 0.7rem;
+  min-height: 30px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.ph-fig-of {
-  font-size: var(--step--1);
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--ink-3);
+.ph-usd + .ph-fig::before,
+.ph-fig + .ph-fig::before {
+  content: "";
+  position: absolute;
+  left: -0.85rem;
+  width: 1px;
+  height: 1rem;
+  background: var(--line-strong);
 }
 
+.ph-fig .soso-amount {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Held at the figure's height, so nothing moves when the balance lands. */
 .ph-fig-wait {
   display: block;
-  width: 6rem;
-  height: 1.25em;
+  width: 6.5rem;
+  height: 30px;
 }
 
-.ph-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.6rem;
-  font-size: var(--step--2);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* A word that does something, inside small print. Underlined rather than
-   boxed: a button in a figure cell outweighed the figure. */
-.ph-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.ph-link:hover {
-  text-decoration-color: currentColor;
-}
-
-.ph-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* ------------------------------------------------------------ balance */
-
-.ph-total {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.6rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The one large figure on the page, and the sans like everything else. */
-.ph-total-amount {
-  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-}
-
-/* The currency as a chip beside the figure, logo leading the word. */
-.ph-total-unit {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  align-self: center;
-  padding: 0.2rem 0.55rem 0.2rem 0.25rem;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  font-size: var(--step--2);
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: var(--ink);
-}
-
-.ph-total-usd {
-  font-size: var(--step-0);
-  font-weight: 550;
-  color: var(--ink-3);
-}
-
-/* Held at the figure's height, so nothing moves when the count lands. */
-.ph-total-wait {
-  display: block;
-  width: min(12rem, 70%);
-  height: clamp(1.75rem, 2.5vw, 2.25rem);
-}
-
-/* WSOSO under the balance: the figure, the way back to SOSO, and one line
-   saying what it is. */
-.ph-wrapped-block {
-  display: grid;
-  gap: 0.15rem;
-  margin-top: 0.45rem;
-}
-
-.ph-wrapped {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.45rem;
+/* A button and not a word: it is the only way back from WSOSO on this page,
+   and somebody paid in it has to be able to find it. */
+.ph-unwrap {
+  height: 30px;
+  padding: 0 0.75rem;
   font-size: var(--step--1);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.ph-wrapped-amount {
-  font-weight: 650;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
+  transition: border-color var(--fast);
 }
 
-.ph-wrapped-unit {
-  margin-right: 0.35rem;
-  font-size: var(--step--2);
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: var(--ink-2);
+.ph-unwrap:hover {
+  border-color: var(--ink-3);
 }
 
-.ph-wrapped-note {
-  margin: 0;
-  max-width: 40ch;
-  font-size: var(--step--2);
-  line-height: 1.45;
-  color: var(--ink-3);
+.ph-unwrap:focus-visible {
+  border-radius: var(--r-pill);
 }
 
 /* ================================================================= tabs */
@@ -948,22 +809,19 @@
 
 /* Side by side once there is room: what you can take, wider, then what you
    have bid. Stacked otherwise, the inbox first. */
-@media (min-width: 1100px) {
+/* 1360, not less: beside a wallet's side panel the page is about 1,100 wide,
+   and two columns there cut every piece's name to "Cybe…". */
+@media (min-width: 1360px) {
   .pf-offers:has(> .inbox) {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
 }
 
-/* A table of three columns at the page's full width put 1,060px of empty row
-   between a piece and its price. Held to a reading width instead, as is the
-   bids panel when it is alone on the tab (somebody else's wallet). */
-.pf-activity .act-panel,
+/* The bids panel when it is alone on the tab (somebody else's wallet): held to
+   a reading width, or a page of empty row sits between a piece and its price.
+   The trades table has a column for each fact and takes the whole width. */
 .pf-offers > .act-panel:only-child {
   max-width: 52rem;
-}
-
-.pf-activity .act-panel-standalone {
-  margin-top: 0;
 }
 
 /* ------------------------------------------------------ the wallet scan */
@@ -1160,17 +1018,6 @@
 
 /* ============================================================== narrower */
 
-@media (max-width: 1100px) {
-  /* Balance across the top; the three figures under it. */
-  .ph-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ph-stat-lead {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 900px) {
   .pf-collected {
     grid-template-columns: minmax(0, 1fr);
@@ -1240,11 +1087,7 @@
 
 @media (max-width: 720px) {
   .ph {
-    gap: 1.1rem;
-  }
-
-  .ph-addr-text {
-    font-size: var(--step-1);
+    gap: 0.75rem;
   }
 
   .ph-extra {
@@ -1252,22 +1095,16 @@
     flex-basis: 100%;
   }
 
-  /* Two across under the balance; an odd last cell takes the row rather than
-     leaving a slot showing the rule colour as a grey block. */
-  .ph-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Under the address, across the screen. */
+  .ph-money {
+    flex: 1 0 100%;
+    column-gap: 1.3rem;
+    font-size: var(--step--1);
   }
 
-  .ph-stat {
-    padding: 0.9rem 1rem 1rem;
-  }
-
-  .ph-stat:last-child:nth-child(even) {
-    grid-column: 1 / -1;
-  }
-
-  .ph-fig {
-    font-size: var(--step-1);
+  .ph-usd + .ph-fig::before,
+  .ph-fig + .ph-fig::before {
+    left: -0.65rem;
   }
 
   .pf-tabs {

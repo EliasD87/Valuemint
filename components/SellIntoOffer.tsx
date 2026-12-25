@@ -7,6 +7,7 @@ import { useAccount, useReadContracts } from "wagmi";
 import { SEAPORT } from "@/config/seaport";
 import { deployment } from "@/config/contracts";
 import { fetchTokenCriteria, rootKey } from "@/hooks/useCriteria";
+import { useGenericTokens } from "@/hooks/useGenericTokens";
 import { useOwnOfferExposure, type SeaportOrder } from "@/hooks/useSeaportOrders";
 import { useSeaportFill, useSeaportTrade } from "@/hooks/useSeaportTrade";
 import { useCanPayFeeInWsoso } from "@/hooks/useWsoso";
@@ -17,7 +18,8 @@ import { AddressLink } from "@/components/AddressLink";
 import { formatSoso } from "@/lib/format";
 import { currencyLabel, fulfillerOutlay, remainingPieces } from "@/lib/seaport";
 import { PiecePicker } from "@/components/PiecePicker";
-import { chosenPieces, firstPieces } from "@/lib/piecePick";
+import { chosenPieces, pieceKey } from "@/lib/piecePick";
+import { pieceArt } from "@/lib/pieceArt";
 import { useT } from "@/lib/i18n";
 import "./OfferDialog.css";
 import "./SellIntoOffer.css";
@@ -38,9 +40,13 @@ import "./SellIntoOffer.css";
  *     and a sale the bidder cannot cover reverts the whole transaction
  *   - 50, the ceiling one transaction carries comfortably
  *
- * The count picks the pieces, lowest ids first, and lists exactly which before
- * anything is signed. "Choose which" then lets the holder swap any of them for
- * another they would rather part with (2026-10-09).
+ * The count picks the pieces, lowest ids first, and the tiles show exactly
+ * which, so any can be swapped for another the holder would rather part with.
+ *
+ * **An offer for one piece** opens here too since 2026-12-25, from a
+ * collection's Offers tab. It is settled as before, with `acceptOffer`; only
+ * the choosing is new. With several pieces that fit, none is picked to begin
+ * with: which one goes is the holder's call, and the button waits for it.
  */
 const PER_TRANSACTION = 50;
 
@@ -50,6 +56,7 @@ export function SellIntoOffer({
   eligible,
   bounds,
   label,
+  onSold,
   onClose,
 }: {
   collection: `0x${string}`;
@@ -60,6 +67,8 @@ export function SellIntoOffer({
   bounds: readonly bigint[];
   /** What the offer is for, in words: "Any piece", "Level: Common". */
   label: string;
+  /** Once a sale has landed. */
+  onSold?: () => void;
   onClose: () => void;
 }) {
   const { address } = useAccount();
@@ -85,7 +94,17 @@ export function SellIntoOffer({
   }, [bidder, offer.priceWei]);
 
   const wanted = Number(remainingPieces(offer));
-  const sorted = useMemo(() => [...eligible].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), [eligible]);
+  const single = offer.amount <= 1n;
+  /* Keyed on the ids themselves: callers rebuild the array on every render. */
+  const eligibleKey = eligible.join(",");
+  const sorted = useMemo(
+    () => (eligibleKey === "" ? [] : eligibleKey.split(",").map(BigInt)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    [eligibleKey],
+  );
+  /* Pictures for as many as anyone will look through; the rest show their number. */
+  const pictured = useMemo(() => sorted.slice(0, 100), [sorted]);
+  const { tokens } = useGenericTokens(collection, pictured);
+  const art = new Map(tokens.map((token) => [token.id.toString(), pieceArt(token.image, 192)]));
   const max = Math.max(0, Math.min(wanted, sorted.length, funded ?? 0, PER_TRANSACTION));
 
   const [count, setCount] = useState("");
@@ -95,21 +114,26 @@ export function SellIntoOffer({
     return Math.max(0, Math.min(typed, max));
   })();
 
-  /** Off: the first `counted`. On: exactly the pieces chosen, never past `max`. */
-  const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  /** Whether the chips are showing. Hiding them keeps the choice. */
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const pieces = choosing ? chosenPieces(sorted, selected, max) : sorted.slice(0, counted);
+  /** Undefined until chosen by hand: a batch starts from the first `counted`, one piece from none. */
+  const [selected, setSelected] = useState<ReadonlySet<string> | undefined>(undefined);
+  const pieces =
+    selected !== undefined
+      ? chosenPieces(sorted, selected, max)
+      : single && sorted.length > 1
+        ? []
+        : sorted.slice(0, counted);
   const n = pieces.length;
 
-  const nb = BigInt(n);
+  /* One piece's figures stand before it is picked: the money is the same whichever goes. */
+  const nb = single ? 1n : BigInt(n);
   const fee = fulfillerOutlay(offer.params, nb);
   const gross = offer.priceWei * nb;
   const feeAllowance = useCanPayFeeInWsoso(fee, ownBids);
 
   const trait = offer.criteria !== undefined && offer.criteria !== 0n;
   const [proving, setProving] = useState(false);
+  /** What the last attempt sent. A sold piece leaves `eligible`, and the message still has to name it. */
+  const [sent, setSent] = useState<readonly bigint[]>([]);
   const [proofError, setProofError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -119,6 +143,11 @@ export function SellIntoOffer({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trade.isSuccess, trade.hash, feeAllowance.isSuccess]);
+
+  useEffect(() => {
+    if (fill.isSuccess) onSold?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill.isSuccess, fill.hash]);
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -142,8 +171,11 @@ export function SellIntoOffer({
    */
   const sell = async () => {
     setProofError(null);
+    setSent(pieces);
+    const only = single ? pieces[0] : undefined;
     if (!trait) {
-      fill.acceptOfferMany(offer, pieces.map((tokenId) => ({ tokenId })));
+      if (only !== undefined) fill.acceptOffer(offer, only);
+      else fill.acceptOfferMany(offer, pieces.map((tokenId) => ({ tokenId })));
       return;
     }
     setProving(true);
@@ -157,7 +189,8 @@ export function SellIntoOffer({
           return { tokenId, proof: m.proof as readonly Hex[] };
         }),
       );
-      fill.acceptOfferMany(offer, proved);
+      if (only !== undefined) fill.acceptOffer(offer, only, proved[0]!.proof);
+      else fill.acceptOfferMany(offer, proved);
     } catch (e) {
       setProofError(e instanceof Error ? e : new Error(t("Could not check your pieces just now.")));
     } finally {
@@ -178,7 +211,7 @@ export function SellIntoOffer({
       <div className="od" role="dialog" aria-modal="true" aria-label={t("Sell into this offer")}>
         <div className="od-head">
           <div>
-            <p className="od-kicker">{t("Sell into an offer")}</p>
+            <p className="od-kicker">{t(single ? "Accept offer" : "Sell into an offer")}</p>
             <h2>{t(label)}</h2>
           </div>
           <button type="button" className="od-close" aria-label={t("Close")} onClick={onClose}>
@@ -190,7 +223,13 @@ export function SellIntoOffer({
 
         <div className="od-body sio">
           <p className="sio-offer">
-            {withSlots(t("{maker} wants {wanted} at {price} each. You have {held} that qualify."), {
+            {withSlots(
+              t(
+                single
+                  ? "{maker} offers {price} for one piece."
+                  : "{maker} wants {wanted} at {price} each. You have {held} that qualify.",
+              ),
+              {
               maker: <AddressLink address={offer.maker} chars={4} />,
               wanted: <b>{wanted}</b>,
               price: (
@@ -212,73 +251,53 @@ export function SellIntoOffer({
             </p>
           ) : null}
 
-          {max === 0 ? (
+          {done ? null : max === 0 ? (
             <p className="sio-note">
               {t(funded === undefined ? "Checking the bidder’s funds…" : "Nothing can be sold into this offer right now.")}
             </p>
           ) : (
             <>
-              <label className="sio-count">
-                <span className="offers-label">{t("How many")}</span>
-                <input
-                  inputMode="numeric"
-                  placeholder={String(max)}
-                  value={count}
-                  disabled={busy || done}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/[^0-9]/g, "").slice(0, 3);
-                    setCount(next);
-                    if (choosing) setSelected(firstPieces(sorted, next === "" ? max : Number(next)));
-                  }}
-                />
-                <small>{t("up to {max}", { max })}</small>
-              </label>
+              {single ? null : (
+                <label className="sio-count">
+                  <span className="offers-label">{t("How many")}</span>
+                  <input
+                    inputMode="numeric"
+                    placeholder={String(max)}
+                    value={count}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setCount(e.target.value.replace(/[^0-9]/g, "").slice(0, 3));
+                      setSelected(undefined);
+                    }}
+                  />
+                  <small>{t("up to {max}", { max })}</small>
+                </label>
+              )}
 
-              {choosing && pickerOpen ? (
+              <div className="sio-pick">
+                <span className="offers-label">
+                  {t(single ? "Which piece do you want to sell?" : "Which pieces do you want to sell?")}
+                </span>
                 <PiecePicker
                   label="Pieces to sell"
-                  pieces={sorted.map((id) => ({ id }))}
-                  selected={selected}
+                  /* An empty string still makes a tile, so the box does not change shape when the pictures land. */
+                  pieces={sorted.map((id) => ({ id, art: art.get(id.toString()) ?? "" }))}
+                  selected={new Set(pieces.map(pieceKey))}
                   max={max}
-                  disabled={busy || done}
+                  disabled={busy}
                   onChange={(next) => {
                     setSelected(next);
                     const chosen = chosenPieces(sorted, next, max).length;
                     setCount(chosen === max ? "" : String(chosen));
                   }}
                 />
-              ) : (
-                <p className="sio-pieces">
-                  {pieces.length <= 12
-                    ? t("Selling {pieces}", { pieces: pieces.map((id) => `#${id.toString()}`).join(", ") })
-                    : t("Selling {pieces} and {more} more", {
-                        pieces: pieces.slice(0, 10).map((id) => `#${id.toString()}`).join(", "),
-                        more: pieces.length - 10,
-                      })}
-                </p>
-              )}
-              {sorted.length > 1 ? (
-                <button
-                  type="button"
-                  className="btn btn-sm pp-toggle"
-                  aria-expanded={choosing && pickerOpen}
-                  disabled={busy || done}
-                  onClick={() => {
-                    /* Once chosen by hand it stays chosen by hand; this only shows or hides the chips. */
-                    if (!choosing) {
-                      setSelected(firstPieces(sorted, counted));
-                      setChoosing(true);
-                      setPickerOpen(true);
-                    } else setPickerOpen(!pickerOpen);
-                  }}
-                >
-                  {t(!choosing ? "Choose which pieces" : pickerOpen ? "Hide the list" : "Change which pieces")}
-                </button>
-              ) : null}
+              </div>
 
               <p className="sio-sum">
                 {withSlots(
-                  n === 1
+                  single
+                    ? t("You receive {net}, after the {fee} fee.")
+                    : n === 1
                     ? t("You receive {net} for 1 piece, after the {fee} fee. One transaction.")
                     : t("You receive {net} for {count} pieces, after the {fee} fee. One transaction.", { count: n }),
                   {
@@ -301,14 +320,16 @@ export function SellIntoOffer({
               <button
                 type="button"
                 className="btn btn-primary btn-block"
-                disabled={busy || done || n === 0}
+                disabled={busy || n === 0}
                 onClick={() => {
                   if (mustApprove) trade.approve();
                   else if (mustAllowFee) feeAllowance.allow();
                   else void sell();
                 }}
               >
-                {busy
+                {n === 0
+                  ? t(single ? "Pick a piece" : "Pick at least one piece")
+                  : busy
                   ? proving
                     ? t("Checking your pieces…")
                     : t("Working…")
@@ -316,7 +337,9 @@ export function SellIntoOffer({
                     ? t("Approve, then sell")
                     : mustAllowFee
                       ? t("Allow fee, then sell")
-                      : t("Sell {count}", { count: n })}
+                      : single
+                        ? t("Sell #{id}", { id: pieces[0]!.toString() })
+                        : t("Sell {count}", { count: n })}
               </button>
               {mustApprove ? (
                 <p className="sio-note">{t("One approval per collection, then the sale.")}</p>
@@ -333,7 +356,13 @@ export function SellIntoOffer({
             confirming={fill.confirming || trade.confirming}
             success={fill.isSuccess || trade.isSuccess}
             error={fill.error ?? trade.error ?? feeAllowance.error}
-            successLabel={fill.isSuccess ? t("Sold {count}", { count: n }) : "Approved"}
+            successLabel={
+              fill.isSuccess
+                ? single && sent.length === 1
+                  ? t("Sold #{id}", { id: sent[0]!.toString() })
+                  : t("Sold {count}", { count: sent.length })
+                : "Approved"
+            }
           />
         </div>
       </div>

@@ -424,8 +424,8 @@ export const ZH_TOKEN: Record<string, string> = {
 
   /* ----------------------------------------------------------- list prompt */
   "Pieces you could list": "你可以挂单的藏品",
-  "You hold {count} piece that isn’t listed": "你持有 {count} 件未挂单的藏品",
-  "You hold {count} pieces that aren’t listed": "你持有 {count} 件未挂单的藏品",
+  "{count} piece not listed": "{count} 件藏品未挂单",
+  "{count} pieces not listed": "{count} 件藏品未挂单",
   Dismiss: "关闭",
 
   /* ---------------------------------------------------------------- unwrap */
@@ -486,4 +486,26 @@ export const ZH_TOKEN: Record<string, string> = {
   "Trait offer": "特征出价",
   "{left} of {total} left · ": "{total} 件剩余 {left} 件 · ",
   "Withdrawing…": "撤回中…",
+
+  /* Collection tabs: offers, holders, activity (2026-12-25) */
+  "Holder": "持有者",
+  "Owned": "持有数量",
+  "Share of supply": "占总量",
+  "The top 10 hold {share}": "前 10 名持有 {share}",
+  "None of these yet.": "暂无此类记录。",
+  "Latest {count} events": "最近 {count} 条记录",
+  "Offer for": "出价对象",
+  "Your offer": "你的出价",
+  "You have none": "你没有符合的藏品",
+  "wants {count}": "求购 {count} 件",
+  "Offer {n}": "出价 {n}",
+  "Hold one of these? Connect your wallet to accept an offer.": "持有其中一件？连接钱包即可接受出价。",
+  "{maker} offers {price} for one piece.": "{maker} 出价 {price} 求购一件。",
+  "Which piece do you want to sell?": "你想出售哪一件？",
+  "Which pieces do you want to sell?": "你想出售哪些藏品？",
+  "You receive {net}, after the {fee} fee.": "扣除 {fee} 手续费后，你将收到 {net}。",
+  "Pick a piece": "选择一件藏品",
+  "Pick at least one piece": "至少选择一件藏品",
+  "Sell #{id}": "出售 #{id}",
+  "Sold #{id}": "已出售 #{id}",
 };

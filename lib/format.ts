@@ -66,6 +66,21 @@ export function formatSosoFixed(wei: bigint | undefined, decimals = 2): string {
 }
 
 /**
+ * A wallet's own balance, to one decimal, rounded DOWN.
+ *
+ * Down, not to nearest: 0.96 shown as "1.0" tells somebody they can afford a
+ * 1 SOSO piece, and the purchase then fails. Worked in wei, so no float can
+ * nudge a figure across the line. Dust says "<0.1" rather than "0.0", which
+ * would read as an empty wallet.
+ */
+export function formatBalance(wei: bigint | undefined): string {
+  if (wei === undefined) return "—";
+  const tenths = wei / 10n ** 17n;
+  if (tenths === 0n) return wei > 0n ? "<0.1" : "0.0";
+  return `${tenths / 10n}.${tenths % 10n}`;
+}
+
+/**
  * SOSO as a whole number with separators ("3,694"), for headline totals where
  * the fraction is noise. A non-zero amount under one still says "<1", not "0".
  */

@@ -78,9 +78,9 @@ export function Search() {
         onClick={() => setOpen(true)}
       >
         {/* Inline rather than an icon font: one glyph, no extra request. */}
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
-          <path d="M10.5 10.5 L14 14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="M16 16l4.8 4.8" />
         </svg>
       </button>
 

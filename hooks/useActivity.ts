@@ -23,7 +23,7 @@ import { orderBookFloor } from "@/lib/seaport";
  * Newest first, so the cap drops the oldest history rather than the activity
  * anyone is looking at.
  */
-const MAX_ACTIVITY_ROWS = 2_000;
+export const MAX_ACTIVITY_ROWS = 2_000;
 
 /**
  * What the scan produced, and how much of it is trustworthy.

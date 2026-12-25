@@ -1,47 +1,5 @@
-/* ------------------------------------------------------------- controls */
-
-/*
- * Filtering and sorting on one row: what to look at, and in what order.
- *
- * They were two bands at opposite ends of the header — sorting beside the
- * title, filtering below the figures — which is the same kind of control
- * twice, with everything else the page had to say in between.
- *
- * `space-between` with both children allowed to wrap: on a wide screen the
- * sorts sit at the right end, and when the two groups no longer fit the sorts
- * drop to their own line rather than the chips being squeezed. The chips are
- * the ones with variable-length labels.
- */
-.mk-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  /*
-   * `nowrap`, and this is what actually keeps the sort control in place.
-   *
-   * With `wrap`, a flex line that cannot hold both children WRAPS one rather
-   * than shrinking the other — so the chip row kept its full natural width and
-   * pushed the sort onto a second line. Making the chips scroll fixed the chip
-   * row and did nothing for this: measured at eight chips the row was one line
-   * and the band was still 93px, because the sort had moved below it.
-   *
-   * `nowrap` forces the shrink instead, which the chip row is built to absorb —
-   * it has `min-width: 0` and scrolls what does not fit. The phone rule below
-   * switches to a column, where stacking is the right answer.
-   */
-  flex-wrap: nowrap;
-  gap: 0.6rem 1.25rem;
-  /*
-   * No rule under this row, and no padding to hold one.
-   *
-   * It had both, which made the controls band 59px against the 38px chip row
-   * it replaced — so removing the totals band above saved nothing net. The
-   * rule was drawing a boundary the grid already draws: a wall of cards
-   * starting immediately underneath is not something a reader can confuse with
-   * the pills above it.
-   */
-  margin-bottom: 1.1rem;
-}
+/* The controls themselves are components/MarketFilters.css; this file keeps the
+   row of buttons for a collection's own kinds (rarity, depth, design). */
 
 /*
  * The chip row's own margin is removed: the controls row owns the spacing now,
@@ -119,44 +77,12 @@
   min-width: 0;
 }
 
-/*
- * Fixed width, so the controls row's ability to hold one line does not depend
- * on how many collections are listing today.
- */
-.mk-sorts {
-  flex: 0 0 auto;
-  min-width: 11rem;
-}
-
 @media (max-width: 700px) {
-  .mk-controls {
-    /*
-     * Stacked on a phone, and the sorts go FIRST.
-     *
-     * The chip row scrolls horizontally at this width (see the chip-row rules
-     * in global.css); putting a scroller above the sort buttons means the
-     * buttons move under the thumb as the chips are swiped. Sorting first
-     * keeps the two apart.
-     */
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
-  }
-
-  .mk-sorts {
-    order: -1;
-  }
-
   /* The grid is the page; the toolbar above it should not cost a screen. */
   .mk-page.section {
     padding-top: 1.1rem;
   }
-
-  .mk-controls {
-    gap: 0.6rem;
-  }
 }
-
 
 /* ------------------------------------------------------------- chip type */
 
@@ -197,16 +123,6 @@
 
   .mk-filters .filt em {
     font-size: 0.625rem;
-  }
-
-  /* The sort control matches the Bulk buy pill beside it: same height, same
-     round ends, so the toolbar reads as one row of controls. */
-  .mk-sorts .sel-trigger {
-    min-height: 32px;
-    padding: 0.3rem 0.75rem;
-    border-color: var(--line-strong);
-    border-radius: var(--r-pill);
-    font-size: 0.75rem;
   }
 }
 
@@ -282,7 +198,8 @@
 .mk-filters .filt-uncommon::before,
 .mk-filters .filt-rare::before,
 .mk-filters .filt-superrare::before,
-.mk-filters .filt-rainbow::before {
+.mk-filters .filt-epic::before,
+.mk-filters .filt-legendary::before {
   content: "";
   flex: none;
   width: 7px;
@@ -294,7 +211,8 @@
 .mk-filters .filt-uncommon::before { background: var(--uncommon); }
 .mk-filters .filt-rare::before { background: var(--rare); }
 .mk-filters .filt-superrare::before { background: var(--superrare); }
-.mk-filters .filt-rainbow::before { background: var(--rainbow); }
+.mk-filters .filt-epic::before { background: var(--epic); }
+.mk-filters .filt-legendary::before { background: var(--legendary); }
 
 /*
  * On the inverted pill the dot sits on `--ink`, which is near-white in the dark
@@ -306,39 +224,29 @@
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--paper) 55%, transparent);
 }
 
-/* Under the grid: how much of the market is drawn, and the way to draw more.
-   The same shape as a collection page's Load more. */
-.market-more {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.85rem;
-  margin-top: clamp(1.5rem, 3vw, 2.25rem);
-}
-.market-more-count {
-  margin: 0;
-  font-size: var(--step--1);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.market-more-count b {
-  color: var(--ink-2);
-  font-weight: 700;
+/* The old cards, for the moment before the new ones are drawn. */
+.mk-grid {
+  transition: opacity var(--fast);
 }
 
-/* Bulk buy: the toggle beside the sort, and room under the grid for the bar. */
-.mk-sorts {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.mk-grid.is-changing {
+  opacity: 0.45;
 }
-.mk-bulk {
-  white-space: nowrap;
+
+/* Listings, but none that match. */
+.mk-none {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  padding-block: clamp(2.5rem, 6vw, 4.5rem);
+  color: var(--ink-2);
 }
-.mk-bulk.is-on {
-  border-color: var(--accent);
-  color: var(--accent);
+
+.mk-none p {
+  margin: 0;
 }
+
+/* Bulk buy: room under the grid for the bar. */
 .mk-bulk-spacer {
   height: 6rem;
 }

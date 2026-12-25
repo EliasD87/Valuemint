@@ -238,16 +238,6 @@
 
 .hx-title {
   margin: 0;
-  /**
-   * The body face, not the display one.
-   *
-   * Every heading here is set in Bricolage Grotesque, and at h2 sizes its
-   * character is a seasoning. At 76px it stops reading as the same site as the
-   * text beneath it — so the one place the face is largest is the one place it
-   * has to give way.
-   */
-  font-family: var(--sans);
-  font-optical-sizing: auto;
   /* Large and light, like the reference: size carries it, not weight (the
      owner dislikes heavy type). It was --step-5 at 800. */
   /* The floor keeps "everything on ValueChain" on one line at 375. */

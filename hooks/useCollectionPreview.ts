@@ -6,8 +6,11 @@ import { ValueChainCollectionAbi } from "@/config/contracts";
 import { useTokenDocuments } from "@/hooks/useTokenDocuments";
 import { resolveMediaUrl } from "@/lib/format";
 
-/** Tokens asked for. The header's blurred band draws at most four. */
-const IDS = [1, 2, 3, 4];
+/**
+ * Tokens asked for: enough to meet a collection's different designs, which are
+ * dealt out at random. One request between them for a collection made here.
+ */
+const IDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
  * A few of a collection's own images, for a header that has nothing named.

@@ -8,12 +8,14 @@ import { useCollectionPreview } from "@/hooks/useCollectionPreview";
 import { wordmarkFor } from "@/config/wordmarks";
 import { discordFor, websiteFor, xAccountFor } from "@/config/socials";
 import { Wordmark } from "@/components/Wordmark";
+import { AutoBanner } from "@/components/AutoBanner";
 import { BannerVideo } from "@/components/BannerVideo";
 import { ShareLink } from "@/components/ShareLink";
 import { VerifiedMark } from "@/components/VerifiedMark";
 import { TradingMark } from "@/components/TradingMark";
 import { deployment } from "@/config/contracts";
 import { formatCount, shortAddress } from "@/lib/format";
+import { stillUrl } from "@/lib/media";
 import { useT } from "@/lib/i18n";
 import "./CollectionHero.css";
 
@@ -29,16 +31,10 @@ import "./CollectionHero.css";
  * optionally a cutout character standing on its floor. That is the good case
  * and it is worth the file.
  *
- * Everything else falls back to its `config/covers.ts` thumbnails, blurred into
- * a colour field. That was the only mode this header had, and it is why the
- * header needed improving: blurred to a haze and then washed with a scrim, a
- * collection's band was a brown smear that said nothing about the collection.
- * It is still the fallback because it is free — those files are already
- * committed, already local, already downloaded for the card the visitor
- * clicked — but it is no longer the ceiling.
- *
- * Neither costs a chain read or a gateway fetch. The band draws on the first
- * frame, which is the opposite of how this page used to start.
+ * Everything else is built from the collection's own pieces by `AutoBanner`
+ * (owner, 2026-12-25), which is every collection somebody makes here. Their
+ * colours, blurred, hold the band until it is ready and are all there is where
+ * the artwork will not load.
  */
 export function CollectionHero({
   address,
@@ -46,6 +42,7 @@ export function CollectionHero({
   symbol,
   supply,
   action,
+  pieces,
 }: {
   address: `0x${string}`;
   name?: string;
@@ -53,6 +50,8 @@ export function CollectionHero({
   supply?: bigint;
   /** The page's primary action, first beside Share: "Make an offer". */
   action?: ReactNode;
+  /** Artwork the page has already loaded, for a contract that names no `baseURI`. */
+  pieces?: readonly string[];
 }) {
   const t = useT();
   const hero = heroFor(address);
@@ -63,7 +62,8 @@ export function CollectionHero({
     is never replaced and costs nothing extra.
   */
   const preview = useCollectionPreview(address, hero === undefined && named === undefined);
-  const covers = named ?? (preview.length > 0 ? preview : undefined);
+  const found = preview.length > 0 ? preview : pieces;
+  const covers = named ?? (found !== undefined && found.length > 0 ? found : undefined);
   const mark = wordmarkFor(address);
   const x = xAccountFor(address);
   const site = websiteFor(address);
@@ -76,7 +76,7 @@ export function CollectionHero({
    * the avatar is what a piece of it looks like — and a collection with a
    * composed banner still wants its token art in the round.
    */
-  const avatar = avatarFor(address) ?? preview[0];
+  const avatar = avatarFor(address) ?? (covers?.[0] === undefined ? undefined : stillUrl(covers[0], 192));
 
   return (
     <header className="ch">
@@ -125,31 +125,21 @@ export function CollectionHero({
             )}
           </>
         ) : covers === undefined ? null : (
-          <div className="ch-band-blur" data-count={Math.min(covers.length, 4)} aria-hidden="true">
-            {covers.slice(0, 4).map((src) => (
-              /*
-                A plain `img`, not `Art`.
-
-                This is decoration: blurred past recognition, carrying nothing
-                the avatar does not. `Art` exists to render artwork somebody is
-                looking at — it holds failure state and swaps a still for an
-                animation — and all of that is wasted here. The files are local
-                and already small.
-              */
-              // eslint-disable-next-line @next/next/no-img-element -- decorative, local, pre-sized
-              <img key={src} src={src} alt="" loading="eager" decoding="async" />
-            ))}
-          </div>
+          <>
+            <div className="ch-band-blur" data-count={Math.min(covers.length, 4)} aria-hidden="true">
+              {covers.slice(0, 4).map((src) => (
+                /* A plain `img`: blurred past recognition, so the smallest copy does. */
+                // eslint-disable-next-line @next/next/no-img-element -- decorative, pre-sized
+                <img key={src} src={stillUrl(src, 128)} alt="" loading="eager" decoding="async" />
+              ))}
+            </div>
+            <AutoBanner art={covers} />
+          </>
         )}
 
-        {/*
-          The scrim is not styling — it is what makes the row below legible.
-
-          The identity overlaps the band's lower edge, and a collection whose
-          artwork is pale there would put near-white text on near-white. It runs
-          to transparent at the top so it never reads as a band of its own.
-        */}
-        <div className="ch-scrim" aria-hidden="true" />
+        {/* Shade along the bottom of a composed banner. Not on a built one:
+            on white artwork it reads as dirt. */}
+        {hero === undefined ? null : <div className="ch-scrim" aria-hidden="true" />}
 
       </div>
 

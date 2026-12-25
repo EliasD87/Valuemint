@@ -46,7 +46,9 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.85rem;
+  height: var(--ctl, 36px);
+  /* The picture is concentric with the pill's end: 4px in on three sides. */
+  padding: 0 0.8rem 0 4px;
   border-radius: var(--r-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -68,8 +70,9 @@
   transition: border-color var(--fast), background var(--fast);
 }
 
-.wallet-trigger:hover {
-  border-color: var(--ink);
+.wallet-trigger:hover,
+.wallet-trigger[aria-expanded="true"] {
+  border-color: var(--ink-3);
 }
 
 /*
@@ -103,7 +106,8 @@
  */
 .wallet-addr {
   font-variant-numeric: tabular-nums;
-  font-size: var(--step--2);
+  font-size: var(--step--1);
+  font-weight: 500;
   color: var(--ink-2);
   /* The break that started all this: an address is one token, never two. */
   white-space: nowrap;
@@ -134,8 +138,8 @@
   align-items: center;
   gap: 0.3rem;
   font-variant-numeric: tabular-nums;
-  font-size: var(--step--2);
-  font-weight: 650;
+  font-size: var(--step--1);
+  font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -151,192 +155,88 @@
   border-color: var(--down);
 }
 
-.wallet-scrim {
-  position: fixed;
-  inset: 0;
-  background: transparent;
-  z-index: 45;
-  cursor: default;
-}
-
-/*
- * The menu, rebuilt smaller.
- *
- * It was 20rem wide with 1.1rem of padding and 1rem between its parts, and the
- * first thing in it was a 42-character address wrapped over two lines followed
- * by a button whose only job was to copy that address. A lot of room to say one
- * thing. Now the address is the button, the balance comes with it, and the
- * whole menu is about a third shorter.
- */
 /* In the menu the help pill spans the column, like the actions under it. */
 .wallet-menu .soso-help {
   width: 100%;
   justify-content: center;
 }
 
+/*
+ * The menu: a short list of equal rows.
+ *
+ * Every row is the same height, the same type and the same two ends, with the
+ * thing on the left and its value or glyph on the right. The rows that do
+ * something fill on hover; the balance does not, because it is not a button.
+ */
 .wallet-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   right: 0;
   z-index: 50;
-  min-width: 15.5rem;
-  padding: 0.55rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  width: 12.5rem;
+  padding: 4px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-lg);
 }
 
-.wallet-menu-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.35rem 0.4rem 0.5rem;
-}
-
-.wallet-menu-head .label {
-  font-size: var(--step--3);
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-/* The address, which is also the copy button. The hint only shows the action
-   on hover so the resting state is just the address. */
-/*
- * Glyph, address, hint. `center` not `baseline`: a drawing has no baseline to
- * share, and aligning to one drops it a couple of pixels below the text it is
- * standing beside.
- */
-.wallet-copy {
+.wallet-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.1rem 0;
-  text-align: left;
-  border-radius: var(--r-sm);
-}
-
-/* The hint goes to the far end; the glyph and address stay together. */
-.wallet-copy .wallet-copy-hint {
-  margin-left: auto;
-}
-
-.wallet-copy-addr {
-  font-size: var(--step--1);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.wallet-copy-hint {
-  font-size: var(--step--3);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  opacity: 0;
-  transition: opacity var(--fast);
-}
-
-.wallet-copy:hover .wallet-copy-hint,
-.wallet-copy:focus-visible .wallet-copy-hint {
-  opacity: 1;
-}
-
-/* Once it says "Copied" it stays visible — the whole point is the confirmation. */
-.wallet-copy-hint:not(:empty) {
-  transition: opacity var(--fast);
-}
-
-/*
- * A labelled row rather than a loose figure under the address.
- *
- * It sat directly beneath the address at `--ink-2`, which read as a caption to
- * it — a second line about the account rather than a separate fact. Named on
- * the left and set in full ink on the right, it is the one number in here and
- * looks like it.
- */
-.wallet-menu-bal {
-  display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0.4rem;
-  margin-top: 0.1rem;
-  border-top: 1px solid var(--line);
-}
-
-/*
- * Two lines: what the number is, and which chain it is on.
- *
- * The row is `align-items: baseline`, which would line the figure up with the
- * *second* line of this label once it had two — so the label becomes its own
- * column and the row aligns on the top of it instead.
- */
-.wallet-menu-bal-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  font-size: var(--step--3);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-/*
- * The chain, quieter than the word above it: it qualifies the label, it is not
- * a second label. Not uppercased — a name is a name.
- *
- * Still `--ink-3`, deliberately. `--ink-4` is the obvious way to make it
- * quieter and tokens.css says outright what it is for — "decoration only:
- * rules, disabled glyphs, placeholders" — and this is a sentence somebody is
- * meant to read. The weight and the casing do the stepping down instead.
- */
-.wallet-menu-bal-label small {
-  font-size: var(--step--3);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  color: var(--ink-3);
-}
-
-.wallet-menu-bal-value {
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 0.6rem;
+  /* The menu's radius less its padding, so the corners stay concentric. */
+  border-radius: calc(var(--r-md) - 4px);
   font-size: var(--step--1);
-  font-weight: 650;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
+  transition: background var(--fast), color var(--fast);
+}
+
+.wallet-row svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+button.wallet-row:hover,
+a.wallet-row:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+
+.wallet-row-addr,
+.wallet-row-value {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
+.wallet-row-value {
+  font-weight: 600;
+}
+
+.wallet-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+}
+
 .wallet-menu-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding-top: 0.45rem;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--line);
 }
 
-.wallet-menu-actions .btn {
-  justify-content: flex-start;
-  border-color: transparent;
-  border-radius: var(--r-sm);
-  padding: 0.45rem 0.4rem;
-  font-size: var(--step--2);
-  min-height: 0;
-}
-
-.wallet-menu-actions .btn:hover {
-  background: var(--paper-3);
-  border-color: transparent;
-}
-
 /* The one destructive row, named as such only on approach. */
-.wallet-disconnect:hover {
+.wallet-menu .wallet-disconnect:hover,
+.wallet-menu .wallet-disconnect:hover svg {
   color: var(--danger);
 }
 
@@ -364,43 +264,12 @@
     top: calc(var(--header-h) + 6px);
     right: 0.6rem;
     left: auto;
-    width: min(17rem, calc(100vw - 1.2rem));
-    min-width: 0;
-    padding: 0.5rem;
-    gap: 0.3rem;
-    border-radius: var(--r-lg);
+    width: 13.5rem;
   }
 
-  .wallet-menu-head {
-    padding: 0.3rem 0.4rem 0.35rem;
-  }
-
-  .wallet-menu-bal {
-    align-items: center;
-    padding: 0.45rem 0.4rem;
-  }
-
-  .wallet-menu-bal-value {
-    font-size: var(--step-0);
-  }
-
-  /* Two actions side by side, each half the width, instead of two rows. */
-  .wallet-menu-actions {
-    flex-direction: row;
-    gap: 0.35rem;
-    padding-top: 0.4rem;
-  }
-
-  .wallet-menu-actions .btn {
-    flex: 1 1 0;
-    justify-content: center;
-    min-height: 32px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-pill);
-  }
-
-  .wallet-menu-actions .btn:hover {
-    border-color: var(--line-strong);
+  /* A finger needs more than a pointer does. */
+  .wallet-row {
+    min-height: 40px;
   }
 }
 
@@ -410,14 +279,6 @@
  * Only rendered for somebody holding some, which is only somebody who has bid —
  * so for most readers this section does not exist and the menu is unchanged.
  */
-.wallet-wsoso {
-  display: grid;
-  gap: 0.5rem;
-  padding-top: 0.6rem;
-  margin-top: 0.1rem;
-  border-top: 1px solid var(--line);
-}
-
 /**
  * Why part of the balance is not on offer.
  *
@@ -428,14 +289,10 @@
  */
 .wallet-wsoso-note {
   margin: 0;
+  padding: 0 0.6rem 0.4rem;
   font-size: var(--step--2);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.wallet-wsoso-btn {
-  width: 100%;
-  justify-content: center;
+  line-height: 1.45;
+  color: var(--ink-3);
 }
 
 /* Wrong network: the switch, and Disconnect beside it so a person connected

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSoso, formatSosoFixed, shortAddress, timeAgoShort, tinyAddress } from "@/lib/format";
+import { formatBalance, formatSoso, formatSosoFixed, shortAddress, timeAgoShort, tinyAddress } from "@/lib/format";
 
 /**
  * Two abbreviations, and the difference between them is two characters that
@@ -102,6 +102,23 @@ describe("timeAgoShort", () => {
   /** A block dated a moment ahead of the local clock is not "in the future". */
   it("treats a timestamp slightly ahead of now as now", () => {
     expect(ago(-30)).toBe("now");
+  });
+});
+
+describe("formatBalance", () => {
+  const SOSO = 10n ** 18n;
+
+  it("shows one decimal and never more than the wallet holds", () => {
+    expect(formatBalance((86n * SOSO) / 100n)).toBe("0.8");
+    expect(formatBalance((96n * SOSO) / 100n)).toBe("0.9");
+    expect(formatBalance(SOSO)).toBe("1.0");
+    expect(formatBalance((2871n * SOSO) / 100n)).toBe("28.7");
+  });
+
+  it("tells dust apart from nothing", () => {
+    expect(formatBalance(1n)).toBe("<0.1");
+    expect(formatBalance(0n)).toBe("0.0");
+    expect(formatBalance(undefined)).toBe("—");
   });
 });
 

@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { useWsoso } from "@/hooks/useWsoso";
+import { usePendingUnwrap } from "@/hooks/usePendingUnwrap";
 import { useOwnOfferExposure } from "@/hooks/useSeaportOrders";
 import { deployment } from "@/config/contracts";
-import { formatSoso } from "@/lib/format";
+import { formatBalance, formatSoso } from "@/lib/format";
 import { Soso } from "@/components/Soso";
 import { UnwrapDialog } from "@/components/UnwrapDialog";
+import { UnwrapProgress } from "@/components/UnwrapProgress";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -51,27 +53,32 @@ export function WrappedBalance() {
 
   const [unwrapping, setUnwrapping] = useState(false);
 
-  const held = wsoso.balance;
+  /** While one is on its way, what was held when it was sent: see lib/pendingUnwrap. */
+  const pending = usePendingUnwrap(address);
+  const held = pending?.held ?? wsoso.balance;
   if (held === 0n) return null;
 
   const free = held > committed ? held - committed : 0n;
 
   return (
     <div className="wallet-wsoso">
-      <div className="wallet-menu-bal">
-        <span className="wallet-menu-bal-label">
-          {t("Wrapped")}
-          <small>{t("for offers")}</small>
-        </span>
-        <span className="mono wallet-menu-bal-value">
-          <Soso size={13}>{formatSoso(held)}</Soso>
+      <div className="wallet-row" title={`${formatSoso(held)} WSOSO ${t("for offers")}`}>
+        <span>{t("Wrapped")}</span>
+        <span className="wallet-row-value">
+          <Soso size={13} unit="">
+            {formatBalance(held)}
+          </Soso>
         </span>
       </div>
 
-      {free > 0n ? (
+      {pending !== undefined ? (
+        <div className="wallet-row">
+          <UnwrapProgress pending={pending} />
+        </div>
+      ) : free > 0n ? (
         <button
           type="button"
-          className="btn btn-sm wallet-wsoso-btn"
+          className="wallet-row"
           onClick={() => setUnwrapping(true)}
         >
           {t("Unwrap to SOSO")}

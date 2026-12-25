@@ -17,8 +17,8 @@ const ownerIndexAbi = [
   },
 ] as const;
 
-/** Enough to find a piece that qualifies; nobody needs all of them to accept one offer. */
-const MAX_IDS = 25;
+/** Enough to choose from on one screen; a bigger holder has the portfolio. Read in one batch. */
+const MAX_IDS = 100;
 
 /**
  * The viewer's pieces in ONE collection — for the offers strip's Accept.
@@ -43,7 +43,7 @@ export function useMyPieces(
 ) {
   const on = owner !== undefined;
 
-  const { data: balance, isLoading: loadingBalance } = useReadContract({
+  const { data: balance, isLoading: loadingBalance, refetch } = useReadContract({
     address: collection,
     abi: erc721Abi,
     functionName: "balanceOf",
@@ -74,6 +74,8 @@ export function useMyPieces(
     ids,
     /** Whether the viewer holds any piece here, known from one read long before the ids are. */
     holds: balance === undefined ? undefined : balance > 0n,
+    /** After a sale: the ids follow the balance. */
+    refetch,
     checking,
   };
 }

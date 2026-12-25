@@ -154,8 +154,8 @@ export const FEATURED: FeaturedPiece[] = [
     collection: "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750",
     collectionName: "SoDEX Blind Box",
     name: "SoDEX Blind Box",
-    image:
-      "/featured/sodex-treasure-box-sodex-treasure-box.webp",
+    /* SoDEX's current box art (2026-12-11), the same file the hero shows. */
+    image: "/boxes/sobox/superrare-v3.webp",
     brand: "sodex",
   },
   {
@@ -334,7 +334,8 @@ export const HEADLINE_COLLECTIONS: ReadonlyArray<`0x${string}`> = [
  * more" rather than joining the first screen.
  *
  * The owner's rule: nine on show, the rest one click away. A new collection
- * joins the first screen by being added here, not by appearing on chain.
+ * joins the first screen by being added here, not by appearing on chain. The
+ * home page's "Minting now" shows only these too (2026-12-25).
  * Order on the page still comes from `PINNED_COLLECTIONS` above.
  */
 export const MAIN_COLLECTIONS: ReadonlyArray<`0x${string}`> = [
@@ -348,79 +349,6 @@ export const MAIN_COLLECTIONS: ReadonlyArray<`0x${string}`> = [
   "0xc486e7AA1C971a61c2a9c6B8ccf671AcB0FFD064", // The Oracle
   "0xfE7b74F5dbAeEA6A0Ef0385F572D60083FEFE0C0", // Orange Companions
   "0x8A22d660611D0Dc2051AB515dA950dD9FcafbbBD", // ValueMint KOLs
-];
-
-/**
- * How /market's filter row is cut up, and the only place it is decided.
- *
- * ── EDIT THIS TO CHANGE THE MARKET'S FILTER BUTTONS ──────────────────────
- *
- * The row used to be one chip per collection that had a listing, ranked and
- * cut to four. That works while no single collection dominates the book, and
- * stops working the moment one does: the Treasure Boxes are a 6,451-piece
- * contract whose commons are the cheapest thing on the chain, so once they are
- * listing in volume every other collection's pieces are pages down behind
- * them. A chip per collection does not help, because they are all *one*
- * collection.
- *
- * So the row is named rather than ranked. Tiers of the box get a button each,
- * the collections worth their own button get one, and everything else is
- * "Others" — which is what makes the rest of the market reachable in one click
- * however many boxes are on sale.
- *
- * Nothing is hidden by any of it. "All" still carries every listing, and a
- * chip with nothing behind it takes itself off the row.
- */
-
-/** The collection whose listings are split into one button per tier. */
-export const MARKET_TIERED: {
-  address: `0x${string}`;
-  /** The short word on the button; "box" is appended in the UI. */
-  tiers: ReadonlyArray<string>;
-} = {
-  /** SoDEX Treasure Box, the real one. */
-  address: "0x371c4F7F68bE3e558b89cC1f0fB113851C76E750",
-  /**
-   * Cheapest first, which is also rarest last — the order somebody scanning
-   * for a bargain reads in. Matched through `tierClass`, so "SuperRare",
-   * "Super Rare" and "super-rare" all land on the same button.
-   */
-  tiers: ["Common", "Uncommon", "Rare", "SuperRare"],
-};
-
-/**
- * Collections that get one button of their own, undivided.
- *
- * `tone` names a colour the button wears, matching a `.filt-<tone>` rule in
- * styles/home.css. It is here rather than in the page so a collection's colour
- * is a decision written down next to the collection, and changing one is a
- * word — the same reason the tiers are listed above rather than inlined.
- *
- * Leave it out for a neutral button. "Others" has no tone and should not get
- * one: it is not a collection, it is the absence of these.
- */
-export const MARKET_CHIPPED: ReadonlyArray<{ address: `0x${string}`; tone?: string }> = [
-  {
-    /** Cybereator, the real one. */
-    address: "0xCD30D4bCaa99E556B70A2C4bDFC4050D26E48D30",
-    /** A rainbow ring, so it reads as itself rather than as a rung. */
-    tone: "rainbow",
-  },
-  {
-    /*
-      ValueChain Genesis — the first collection on the chain, and until now it
-      was swallowed by "Others" alongside everything unnamed.
-
-      No `tone`, deliberately. Every colour on this row currently means a TIER —
-      brown for Common, blue for Rare — except Cybereator's rainbow, which marks
-      it as a collection rather than a rung. Giving Genesis the blue it wears on
-      its verification mark would put it beside "Rare box" in the same blue and
-      read as a rarity, which is the one thing it is not. A colour can be added
-      here whenever there is one that means "collection" and is not already
-      spoken for.
-    */
-    address: "0x5Fadc59297e86aceA20Bff519aea0f9651Cdc90B",
-  },
 ];
 
 export const WARM_COLLECTIONS: ReadonlyArray<`0x${string}`> = [

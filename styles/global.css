@@ -78,44 +78,27 @@ body {
   overflow-x: clip;
 }
 
-/**
- * Headings carry the display face; everything else is the sans.
- *
- * Bricolage Grotesque is variable on an optical-size axis, so it tightens and
- * gains character as it scales up - `font-optical-sizing: auto` is what makes
- * that happen, and without it large headings render at the text-size drawing
- * and look flat.
- */
+/* Headings are the body face, set apart by size and a little weight. */
 h1,
 h2,
 h3,
 h4 {
   margin: 0;
   font-family: var(--display);
-  font-optical-sizing: auto;
-  font-weight: 700;
-  /**
-   * Bricolage Grotesque has tall ascenders and deep descenders, so leading at
-   * or under ~1.06 puts glyphs outside their own line box. Harmless on a
-   * desktop where a heading sits alone with space around it; on a phone the
-   * same heading sits directly above a rule or inside a 163px card, and the
-   * overshoot reads as text escaping its box.
-   */
-  line-height: 1.06;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 h1 {
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
 }
 
-/* Small headings sit close to body copy, where the display face's personality
-   turns into noise. They keep the weight but drop back to the sans. */
+/* Small headings sit close to body copy and want its looser setting. */
 h4,
 h5,
 h6 {
-  font-family: var(--sans);
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
@@ -158,6 +141,9 @@ textarea {
 .filt:focus-visible,
 .nav-link:focus-visible,
 .chip:focus-visible,
+.search-trigger:focus-visible,
+.lang-switch:focus-visible,
+.wallet-trigger:focus-visible,
 .theme-toggle:focus-visible {
   border-radius: var(--r-pill);
 }
@@ -1307,129 +1293,13 @@ textarea {
   display: block;
 }
 
-/* ----------------------------------------------------------- tier floors ----
- *
- * Within one collection a tier is its own market: an Epic and a Common are not
- * substitutes, so they do not share a floor. Shown only when a collection is
- * selected and has more than one tier — a single row would just repeat the
- * collection's own figure.
- * ------------------------------------------------------------------------- */
-
-/**
- * The per-tier floors, which appear under the filter row once a collection is
- * chosen.
- *
- * The margin was `0.85rem 0 0` — top only. Nothing sat under it, so the grid
- * started immediately below and the row read as a caption stuck to the first
- * card rather than as part of the filter that produced it. `.filters` carries
- * `margin-bottom: 1.5rem` for exactly this clearance, and that margin collapses
- * with this one's top, which is why the gap ABOVE looked fine while the one
- * below was missing entirely.
- *
- * So the same 1.5rem below, and the grid's top edge now sits in the same place
- * whether or not this row is on screen.
- */
-.tier-floors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.85rem 0 1.5rem;
-}
-
-/**
- * And closer to the chips above it.
- *
- * With equal air on both sides the row floats between the filter and the grid,
- * belonging to neither. It only exists because a collection chip is pressed, so
- * it should read as that chip's second line — which means the gap above it has
- * to be smaller than the gap below.
- *
- * It has to be done from `.filters`, not here: adjacent margins collapse to the
- * larger of the two, so this row cannot pull itself up past its neighbour's
- * 1.5rem. A browser without `:has()` simply keeps the old, even spacing.
- */
-.filters:has(+ .tier-floors) {
-  margin-bottom: 0;
-}
-
-/*
- * A line of text, not a row of pills.
- *
- * Each floor was a bordered pill holding a SECOND pill — the tier, coloured and
- * in capitals — so the row read as a set of controls beside the real ones
- * above it, none of them pressable. It is the pressed collection chip's second
- * line, and it is information, so it is set as a run of entries separated by
- * space, each led by the tier's dot.
- */
-.tier-floor {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
-}
-
-.tier-floors {
-  column-gap: 1.4rem;
-}
-
-.tier-floor-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--step--2);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.tier-floor-name::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-
-.tier-dot-common::before { background: var(--common); }
-.tier-dot-uncommon::before { background: var(--uncommon); }
-.tier-dot-rare::before { background: var(--rare); }
-.tier-dot-superrare::before { background: var(--superrare); }
-.tier-dot-epic::before { background: var(--epic); }
-.tier-dot-legendary::before { background: var(--legendary); }
-
-.tier-floor-price {
-  font-size: var(--step--2);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.tier-floor-count {
-  font-size: var(--step--3);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ================================================================= search ===
  *
  * Collections by name, a piece by collection and number, or an address. Token
  * metadata is never searched; see components/Search.tsx.
  * ========================================================================== */
 
-.search-trigger {
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  transition: color var(--fast), border-color var(--fast);
-}
-
-.search-trigger:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
-}
+/* The button that opens it is a header control: `.search-trigger` in Layout.css. */
 
 .search-scrim {
   position: fixed;

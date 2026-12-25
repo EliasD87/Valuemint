@@ -442,7 +442,7 @@ export function PortfolioHoldings({
                   />
                 ) : null}
                 <Link className="head-link" href={`/collection/${group.address}`}>
-                  {tr("View collection")} &rarr;
+                  {tr("View collection")}
                 </Link>
               </div>
             </div>
