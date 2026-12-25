@@ -55,6 +55,7 @@ describe("pinned addresses and rates", () => {
   it("the fulfiller outlay ceiling has not been widened", () => {
     // Raising this widens what a third-party order may charge someone accepting
     // a bid. It is the ceiling attack 1 was measured against.
-    expect(MAX_FULFILLER_OUTLAY_BPS).toBe(1_000n);
+    // Our own fee exactly: any more is room for a bidder to pay themselves back.
+    expect(MAX_FULFILLER_OUTLAY_BPS).toBe(250n);
   });
 });

@@ -8,7 +8,7 @@ import { useSeaportFill, useSeaportTrade } from "@/hooks/useSeaportTrade";
 import { useCanPayFeeInWsoso } from "@/hooks/useWsoso";
 import { formatSoso } from "@/lib/format";
 import { AddressLink } from "@/components/AddressLink";
-import { currencyLabel, fulfillerOutlay, remainingPieces } from "@/lib/seaport";
+import { currencyLabel, fulfillerOutlay, remainingPieces, sellerReceives } from "@/lib/seaport";
 import { deployment } from "@/config/contracts";
 import { FillBlocked } from "@/components/FillBlocked";
 import { OfferForm, useTokenOfferTarget } from "@/components/OfferForm";
@@ -201,6 +201,14 @@ export function Offers({
                   <Soso size={16} unit={currencyLabel(o.currency)}>
                     {formatSoso(o.priceWei)}
                   </Soso>
+                  {/* For the holder, who is the one being paid: the bid less the fee it takes back. */}
+                  {isOwner && !mineRow ? (
+                    <span className="offers-net">
+                      {t(o.amount > 1n ? "You receive {net} each" : "You receive {net}", {
+                        net: `${formatSoso(sellerReceives(o))} ${currencyLabel(o.currency)}`,
+                      })}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="offers-who">
                   {mineRow ? t("You") : <AddressLink address={o.maker} chars={4} />}

@@ -145,6 +145,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.inbox-net {
+  font-size: var(--step--2);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
 .inbox-meta {
   font-size: var(--step--2);
   color: var(--ink-3);

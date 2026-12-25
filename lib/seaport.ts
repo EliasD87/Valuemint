@@ -463,24 +463,30 @@ export interface ReadOrder {
  */
 /**
  * The most a fulfiller may be asked to pay on top of handing over the NFT,
- * as a share of what they receive.
+ * as a share of what they receive: the marketplace fee, and nothing more.
  *
- * Our own offers put one ERC-20 line in the consideration — the 2.5% marketplace
- * fee, paid by whoever accepts, out of their proceeds. That is legitimate and
- * has to keep working. 10% leaves room for a third-party order with a slightly
- * different fee while making "pay me 500 WSOSO for my 0.5 WSOSO bid" impossible.
+ * It was 10% until 2026-12-25, to leave room for another frontend's fee. That
+ * room was a way to cheat: a bidder could name themselves (or a second wallet)
+ * on a fee line, take up to 10% of their own bid back, and outrank an honest
+ * bid that paid the seller more. Every price on the site is the full bid, so a
+ * bid is only comparable to another when both lose the same share.
+ *
+ * Nothing real is lost by it: all 692 bids made up to that day paid exactly the
+ * marketplace fee. If creator royalties are ever switched on, or the fee or its
+ * recipient changes, this rule and the recipient rule in `unsafeReason` must
+ * change first, and must keep admitting the bids already standing.
  */
-export const MAX_FULFILLER_OUTLAY_BPS = 1_000n;
+export const MAX_FULFILLER_OUTLAY_BPS = FEE_BPS;
 
 /**
  * What accepting this bid will actually cost the holder, beyond the NFT.
  *
  * Read from the order's own consideration rather than assumed from `FEE_BPS`.
  * The UI used to compute the acceptor's fee as `splitFee(priceWei).fee` — 2.5%,
- * our own rate — while `unsafeReason` admits any bid whose outlay is up to
- * MAX_FULFILLER_OUTLAY_BPS, i.e. 10%. A third-party bid carrying a larger fee
- * line was therefore displayed as costing 2.5% and budgeted an allowance for
- * 2.5%.
+ * our own rate — while `unsafeReason` admitted any bid whose outlay was up to
+ * 10%. A third-party bid carrying a larger fee line was therefore displayed as
+ * costing 2.5% and budgeted an allowance for 2.5%. The ceiling is our own fee
+ * now, and this still reads the order: it may charge less, never more.
  *
  * For a holder with no standing bids that merely reverts. For a holder who has
  * bid before — and so carries a WSOSO allowance sized to cover their own bids —
@@ -506,6 +512,14 @@ export function fulfillerOutlay(p: OrderParameters, pieces: bigint = 1n): bigint
     (i) => i.itemType === ItemType.ERC721_WITH_CRITERIA || i.itemType === ItemType.ERC721,
   )?.startAmount;
   return asked === undefined || asked <= 1n ? outlay * pieces : (outlay / asked) * pieces;
+}
+
+/**
+ * What the holder keeps for selling `pieces` into a bid: the price less
+ * everything the order takes back out of it.
+ */
+export function sellerReceives(bid: Pick<ReadOrder, "priceWei"> & { params: OrderParameters }, pieces: bigint = 1n): bigint {
+  return bid.priceWei * pieces - fulfillerOutlay(bid.params, pieces);
 }
 
 /**
@@ -586,6 +600,8 @@ export type UnsafeReason =
    */
   | "settlement-currency-not-recognised"
   | "fulfiller-outlay-too-high"
+  /** A bid that pays part of its own money to anyone but the marketplace. */
+  | "bid-pays-someone-else"
   | "amount-varies-over-time"
   | "too-many-consideration-items";
 
@@ -824,10 +840,17 @@ export function unsafeReason(p: OrderParameters): UnsafeReason | undefined {
 
   /**
    * Everything the accepting holder pays, beyond the token itself, must be in
-   * the same currency they are being paid in — and must be small. Anything else
-   * is attack 1 wearing a different hat.
+   * the same currency they are being paid in, must be no more than the
+   * marketplace fee, and must go to the marketplace. Anything else is attack 1
+   * wearing a different hat.
+   *
+   * The recipient is checked and not only the size: a bid paying the fee's
+   * worth to its own bidder shows the same price as an honest one and costs
+   * the bidder 2.5% less. Naming the bidder alone would not do, because their
+   * second wallet looks like anybody's.
    */
   let outlay = 0n;
+  let paysSomeoneElse = false;
   for (const i of p.consideration) {
     if (isNft(i.itemType)) continue;
     if (i.itemType !== ItemType.ERC20) return "bid-consideration-must-be-one-currency";
@@ -835,11 +858,13 @@ export function unsafeReason(p: OrderParameters): UnsafeReason | undefined {
       return "bid-consideration-must-be-one-currency";
     }
     outlay += i.startAmount;
+    if (i.recipient.toLowerCase() !== FEE_RECIPIENT.toLowerCase()) paysSomeoneElse = true;
   }
 
   if (outlay > (offered.startAmount * MAX_FULFILLER_OUTLAY_BPS) / BPS) {
     return "fulfiller-outlay-too-high";
   }
+  if (paysSomeoneElse) return "bid-pays-someone-else";
 
   return undefined;
 }

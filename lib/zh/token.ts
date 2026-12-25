@@ -279,8 +279,10 @@ export const ZH_TOKEN: Record<string, string> = {
   "{count} live offers": "{count} 个有效出价",
   "Checking for offers on your pieces…": "正在检查你藏品上的出价…",
   "No offers on your pieces right now.": "你的藏品目前没有出价。",
-  "Sold {piece} for {price}. It is in your balance above as WSOSO, which unwraps to SOSO one for one.":
-    "已以 {price} 售出 {piece}。款项以 WSOSO 计入上方余额，可按 1:1 解包为 SOSO。",
+  "Sold {piece} for {price}. After the fee, {net} is in your balance above as WSOSO, which unwraps to SOSO one for one.":
+    "已以 {price} 售出 {piece}。扣除手续费后，{net} 已以 WSOSO 形式存入你上方的余额，可一比一兑换为 SOSO。",
+  "You receive {net}": "你将收到 {net}",
+  "You receive {net} each": "每件你将收到 {net}",
   "for {trait} · ": "针对 {trait} · ",
   "for any piece · ": "针对任意藏品 · ",
   "wants {count} · ": "求购 {count} 件 · ",

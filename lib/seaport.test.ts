@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zeroAddress, parseEther } from "viem";
-import { unfillableReason, ACCEPTED_BID_CURRENCY, FEE_BPS, FEE_RECIPIENT, ItemType, ORDER_BOOK_WINDOW_BLOCKS, OrderType, buildListing, buildOffer, fulfillerOutlay, isExpired, LISTINGS_PER_TX, listingIsFillable, lotPrice, planBulkListing, resolveFillable, offerIsFillable, orderBookFloor, readFulfilment, readOrder, splitFee, toComponents, type OrderParameters, unitPrice, unsafeReason, MAX_ORDER_TIMESTAMP } from "./seaport";
+import { sellerReceives, unfillableReason, ACCEPTED_BID_CURRENCY, FEE_BPS, FEE_RECIPIENT, ItemType, ORDER_BOOK_WINDOW_BLOCKS, OrderType, buildListing, buildOffer, fulfillerOutlay, isExpired, LISTINGS_PER_TX, listingIsFillable, lotPrice, planBulkListing, resolveFillable, offerIsFillable, orderBookFloor, readFulfilment, readOrder, splitFee, toComponents, type OrderParameters, unitPrice, unsafeReason, MAX_ORDER_TIMESTAMP } from "./seaport";
 import { deployment } from "@/config/contracts";
 
 /**
@@ -880,8 +880,7 @@ describe("isExpired", () => {
 
 /**
  * The gap this closes: the UI computed an acceptor's cost from our own FEE_BPS
- * (2.5%) while `unsafeReason` admits bids charging up to
- * MAX_FULFILLER_OUTLAY_BPS (10%). A holder with a standing WSOSO allowance —
+ * (2.5%) while `unsafeReason` admitted bids charging up to 10%. A holder with a standing WSOSO allowance —
  * anyone who has bid before — would have settled at the higher figure while
  * being shown the lower one.
  */
@@ -913,8 +912,8 @@ describe("fulfillerOutlay", () => {
   });
 
   it("reports a third-party fee larger than our own rate", () => {
-    // 10% on a 1000 bid — admitted by unsafeReason, and previously displayed
-    // to the holder as 2.5%.
+    // 10% on a 1000 bid: once admitted by unsafeReason and shown as 2.5%. It is
+    // refused now, and this still has to count what the order says.
     const p = { consideration: [nft, erc20(100n)] } as never;
     expect(fulfillerOutlay(p)).toBe(100n);
   });
@@ -1323,6 +1322,65 @@ describe("unfillableReason", () => {
         const fillable = resolveFillable(SEAPORT_LISTING, checks);
         expect(unfillableReason(SEAPORT_LISTING, checks) === undefined).toBe(fillable);
       }
+    }
+  });
+});
+
+/**
+ * A bidder could take part of their own bid back through a fee line, up to 10%
+ * of it, while every screen showed the full figure and ranked by it.
+ */
+describe("a bid pays the seller what it appears to", () => {
+  const SECOND_WALLET = "0x00000000000000000000000000000000000000Aa" as const;
+
+  /** An honest bid with an extra line, or a different one, paying `to`. */
+  const paying = (p: OrderParameters, to: `0x${string}`, amount: bigint, keepFee: boolean): OrderParameters => {
+    const [nft, fee] = p.consideration;
+    const line = { ...fee!, startAmount: amount, endAmount: amount, recipient: to };
+    const consideration = keepFee ? [nft!, fee!, line] : [nft!, line];
+    return { ...p, consideration, totalOriginalConsiderationItems: BigInt(consideration.length) };
+  };
+
+  const bids = {
+    "a named piece": offer({ priceWei: TEN }),
+    "any piece": offer({ tokenId: undefined, priceWei: TEN }),
+    "a batch": buildOffer({ collection: COLLECTION, bidder: BUYER, priceWei: TEN, quantity: 4n }),
+  };
+
+  for (const [name, bid] of Object.entries(bids)) {
+    const fee = bid.consideration[1]!.startAmount;
+
+    it(`refuses money back to the bidder: ${name}`, () => {
+      for (const to of [bid.offerer, SECOND_WALLET]) {
+        // On top of the fee, instead of it, and at the 10% that used to pass.
+        for (const p of [
+          paying(bid, to, 4n, true),
+          paying(bid, to, fee, false),
+          paying(bid, to, bid.offer[0]!.startAmount / 10n, false),
+        ]) {
+          expect(unsafeReason(p)).toBeDefined();
+          expect(readOrder(p)).toBeUndefined();
+        }
+      }
+    });
+
+    it(`refuses more than the marketplace fee, even to the marketplace: ${name}`, () => {
+      expect(unsafeReason(paying(bid, FEE_RECIPIENT, fee + 4n, false))).toBe("fulfiller-outlay-too-high");
+      expect(unsafeReason(paying(bid, FEE_RECIPIENT, fee, false))).toBeUndefined();
+    });
+
+    it(`tells the seller what they keep: ${name}`, () => {
+      const read = { ...readOrder(bid)!, params: bid };
+      expect(read.priceWei).toBe(TEN);
+      expect(sellerReceives(read)).toBe((TEN * 975n) / 1000n);
+      expect(sellerReceives(read, 3n)).toBe(((TEN * 975n) / 1000n) * 3n);
+    });
+  }
+
+  it("admits our own bids at prices the fee does not divide evenly", () => {
+    for (const priceWei of [1n, 39n, 40n, 41n, 999n, 10_001n, TEN + 7n]) {
+      expect(unsafeReason(offer({ priceWei }))).toBeUndefined();
+      expect(unsafeReason(buildOffer({ collection: COLLECTION, bidder: BUYER, priceWei, quantity: 7n }))).toBeUndefined();
     }
   });
 });

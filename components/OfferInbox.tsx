@@ -19,7 +19,7 @@ import { SellIntoOffer } from "@/components/SellIntoOffer";
 import { useCanPayFeeInWsoso } from "@/hooks/useWsoso";
 import { formatSoso } from "@/lib/format";
 import { AddressLink } from "@/components/AddressLink";
-import { currencyLabel, fulfillerOutlay, remainingPieces } from "@/lib/seaport";
+import { currencyLabel, fulfillerOutlay, remainingPieces, sellerReceives } from "@/lib/seaport";
 import { deployment } from "@/config/contracts";
 import { useT } from "@/lib/i18n";
 import { useAnyPieceApplies } from "@/hooks/useCybereatorOpened";
@@ -73,7 +73,9 @@ interface Row {
 interface Sold {
   hash: `0x${string}`;
   piece: string;
+  /** The bid, and what was left of it for the seller once the fee came out. */
   price: bigint;
+  net: bigint;
   currency: `0x${string}`;
 }
 
@@ -323,13 +325,18 @@ export function OfferInbox({
         <p key={s.hash} className="txr txr-good">
           {withSlots(
             tr(
-              "Sold {piece} for {price}. It is in your balance above as WSOSO, which unwraps to SOSO one for one.",
+              "Sold {piece} for {price}. After the fee, {net} is in your balance above as WSOSO, which unwraps to SOSO one for one.",
               { piece: s.piece },
             ),
             {
               price: (
                 <Soso size={13} unit={currencyLabel(s.currency)}>
                   {formatSoso(s.price)}
+                </Soso>
+              ),
+              net: (
+                <Soso size={13} unit={currencyLabel(s.currency)}>
+                  {formatSoso(s.net)}
                 </Soso>
               ),
             },
@@ -412,7 +419,7 @@ function InboxRow({
    * The previous marketplace took its cut from the money in flight and never
    * asked, so this one fails as a bare wallet revert when it is skipped.
    */
-  // Read from the order, not from FEE_BPS - a third-party bid may charge more.
+  // Read from the order, not from FEE_BPS: what it charges is what must be allowed.
   const feeAllowance = useCanPayFeeInWsoso(fulfillerOutlay(offer.params), ownBids);
 
   useEffect(() => {
@@ -421,6 +428,7 @@ function InboxRow({
         hash: fill.hash,
         piece: `${token.design ?? token.collectionName} #${token.id.toString()}`,
         price: offer.priceWei,
+        net: sellerReceives(offer),
         currency: offer.currency,
       });
     }
@@ -478,6 +486,16 @@ function InboxRow({
         <Soso size={16} unit={currencyLabel(offer.currency)}>
           {formatSoso(offer.priceWei)}
         </Soso>
+        {/* The bid is not the payout: the fee comes out of it, and this is the figure being agreed to. */}
+        <span className="inbox-net">
+          {withSlots(tr(offer.amount > 1n ? "You receive {net} each" : "You receive {net}"), {
+            net: (
+              <Soso size={12} unit={currencyLabel(offer.currency)}>
+                {formatSoso(sellerReceives(offer))}
+              </Soso>
+            ),
+          })}
+        </span>
         <span className="inbox-meta">
           {row.trait !== undefined
             ? tr("for {trait} · ", { trait: row.trait })

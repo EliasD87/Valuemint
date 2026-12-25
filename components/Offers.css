@@ -72,6 +72,15 @@
   letter-spacing: -0.01em;
 }
 
+.offers-net {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: var(--step--3);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
 .offers-who {
   display: flex;
   flex-direction: column;
