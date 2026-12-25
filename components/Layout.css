@@ -351,11 +351,10 @@
   min-width: 0;
 }
 
-/* The utilities sit together; the wallet and the menu button stand clear. */
+/* The utilities sit together; the wallet stands clear. */
 .header-actions > .btn,
 .header-actions > .wallet,
-.header-actions > .wallet-wrong-group,
-.header-actions > .menu-button {
+.header-actions > .wallet-wrong-group {
   margin-left: 0.5rem;
 }
 
@@ -401,33 +400,32 @@
  * (940 for a while, which was wrong for every viewport up to ~1190 — see the
  * "960" note further down.)
  *
- * The drawer is the *only* phone navigation. It replaced a bottom tab bar that
- * carried four of the nine: two navigations on screen at once meant every
- * destination had to be assigned to exactly one of them, the split had to be
- * re-reconciled every time a page was added, and the bar sat over the bottom of
- * every page for its whole height.
+ * The drawer is the *only* phone navigation: it slides from the left, opens
+ * with the three lines, and nothing sits at the bottom of the screen. That is
+ * the owner's rule (2026-08-30), and it replaced a bottom tab bar.
  */
 
 .menu-button {
+  position: relative;
   display: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: none;
+  /* Bare, like search: the lines line up with the page's edge, not a ring. */
+  margin-left: -11px;
   border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  transition: border-color var(--fast), background var(--fast), opacity var(--fast);
+  transition: background var(--fast);
 }
 
 .menu-button:hover {
-  border-color: var(--ink-3);
+  background: var(--paper-3);
 }
 
 .menu-bars {
   display: grid;
-  gap: 3.5px;
-  width: 17px;
+  gap: 4px;
+  width: 18px;
 }
 
 .menu-bars i {
@@ -436,22 +434,6 @@
   border-radius: 2px;
   background: var(--ink);
   transition: transform var(--med), opacity var(--fast);
-}
-
-/**
- * While the drawer is open the button gets out of the way.
- *
- * It used to fold its three bars into a cross. That put two X's on screen at
- * once - one here and one in the drawer's own head, 40px apart with a scrim
- * between them - and neither looked like the real control.
- *
- * `opacity` rather than `display: none`, because closing returns focus to this
- * button: a display-none element cannot take focus, and the keyboard would have
- * been dropped back at the top of the document instead.
- */
-.header[data-menu-open] .menu-button {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* ===================================================================== drawer
@@ -477,7 +459,9 @@
   z-index: 60;
   display: none;
   flex-direction: column;
-  width: min(86vw, 340px);
+  width: min(80vw, 300px);
+  /* Sideways is the swipe that closes it (Layout.tsx); the browser keeps the scroll. */
+  touch-action: pan-y;
   background: var(--surface);
   border-right: 1px solid var(--line);
   box-shadow: 0 0 60px -12px rgba(0, 0, 0, 0.45);
@@ -498,10 +482,11 @@
 .drawer-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  /* The header's own spacing, so the cross and the mark land on the lines and
+     the mark they cover. */
+  gap: 0.6rem;
   height: var(--header-h);
-  padding: 0 1rem 0 1.15rem;
+  padding: 0 var(--gutter);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
@@ -519,17 +504,14 @@
   width: 40px;
   height: 40px;
   flex: none;
-  margin-right: -0.35rem;
+  margin-left: -11px;
   border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--ink-2);
-  transition: color var(--fast), border-color var(--fast);
+  color: var(--ink);
+  transition: background var(--fast);
 }
 
 .drawer-close:hover {
-  color: var(--ink);
-  border-color: var(--ink-3);
+  background: var(--paper-3);
 }
 
 /* Drawn at 40 to sit comfortably beside the wordmark, hit at 44 to clear the
@@ -546,11 +528,11 @@
 }
 
 .drawer-close svg {
-  width: 17px;
-  height: 17px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.6;
   stroke-linecap: round;
 }
 
@@ -560,28 +542,47 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.85rem 0.9rem 1.1rem;
+  /* With the row's own inset this puts the icons on the page's gutter. */
+  padding: 0.7rem calc(var(--gutter) - 0.75rem) 1rem;
 }
 
 .drawer-link {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.85rem;
   min-height: 48px;
-  padding: 0 0.7rem;
+  padding: 0 0.75rem;
   border-radius: var(--r-md);
   font-size: var(--step-0);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--ink-2);
   transition: color var(--fast), background var(--fast);
 }
 
+.drawer-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-3);
+  transition: color var(--fast);
+}
+
+.drawer-link:hover .drawer-icon,
+.drawer-link.is-active .drawer-icon {
+  color: var(--ink);
+}
+
 /* `.nav-mark` carries a right margin for the desktop nav, where it leads the
    label. Here it trails, so that margin would push it away from the word. */
 .drawer-link .nav-mark {
-  margin-right: 0;
+  margin: 0 0 0 -0.3rem;
 }
 
 .drawer-link:hover {
@@ -589,48 +590,49 @@
   background: var(--surface-2);
 }
 
-/**
- * The current page is a filled row, not a tinted word.
- *
- * A tinted label alone is easy to miss in a list of nine similar rows, so the
- * fill does the work and the accent bar only confirms it.
- */
+/* The current page is a filled row: a tinted word is easy to miss in a list. */
 .drawer-link.is-active {
   color: var(--ink);
   background: var(--surface-2);
 }
 
-.drawer-link.is-active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-}
-
 .drawer-foot {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 0.75rem;
   flex: none;
-  /* Less on the left: the bare controls carry their own inset, so this lines
-     their glyphs up with the links above. */
-  padding: 0.6rem 1.15rem 0.6rem 0.9rem;
+  padding: 0.75rem var(--gutter);
   border-top: 1px solid var(--line);
-  background: var(--surface-2);
 }
 
-.drawer-chain {
-  margin-left: auto;
-  font-size: var(--step--3);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+/* Two choices with the live one filled. One button: with only two, a press
+   anywhere on it means the other one. */
+.pair {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
   color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.pair > span {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 38px;
+  padding: 0 0.7rem;
+  border-radius: var(--r-pill);
+}
+
+.pair > [data-on],
+:root:not([data-theme="dark"]) .theme-pair > :first-child,
+:root[data-theme="dark"] .theme-pair > :last-child {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 /* Full viewport, not below the header: the drawer covers the header too, so a
@@ -711,8 +713,7 @@
   .drawer {
     display: flex;
   }
-  /* The switch moves into the drawer, leaving the phone header as brand,
-     wallet and menu - three things, not four. */
+  /* The switch moves into the drawer, to keep the phone header short. */
   .header-actions > .theme-toggle {
     display: none;
   }
@@ -745,9 +746,9 @@
  * Phones: a compact header row (2026-10-18).
  *
  * The bar is 58px here (`--header-h` in tokens.css), so the controls come down
- * with it: 34px for search, the wallet button and the menu. The
+ * with it: 34px for search and the wallet button. The
  * transparent 44px hit areas further down still apply, so nothing got harder to
- * tap; only the drawn size changed. `--ctl` carries it to all but the menu.
+ * tap; only the drawn size changed. `--ctl` carries it.
  */
 @media (max-width: 700px) {
   .header-actions {
@@ -757,16 +758,6 @@
   .header-actions > .btn {
     padding-inline: 0.85rem;
     font-size: 0.78rem;
-  }
-
-  .menu-button {
-    width: 34px;
-    height: 34px;
-  }
-
-  .menu-button svg {
-    width: 18px;
-    height: 18px;
   }
 
   .brand-mark {
@@ -806,7 +797,6 @@
  */
 .header .brand,
 .header-actions > .btn,
-.header-actions > .menu-button,
 .header-actions .wallet-trigger {
   position: relative;
 }
@@ -816,7 +806,7 @@
    overlap its neighbours. */
 .header .brand::after,
 .header-actions > .btn::after,
-.header-actions > .menu-button::after,
+.menu-button::after,
 .header-actions .wallet-trigger::after {
   content: "";
   position: absolute;
@@ -1226,9 +1216,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-nav,
-  .menu-scrim,
-  .menu-bars i {
+  .drawer,
+  .menu-scrim {
     transition: none;
   }
 }

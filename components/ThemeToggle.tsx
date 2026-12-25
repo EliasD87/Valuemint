@@ -39,7 +39,8 @@ function stored(): Choice | undefined {
   }
 }
 
-export function ThemeToggle() {
+/** `pair` draws both choices with the live one filled, for the phone menu, where there is room to say so. */
+export function ThemeToggle({ pair = false }: { pair?: boolean }) {
   const t = useT();
   const [theme, setTheme] = useState<Choice>("light");
   const [mounted, setMounted] = useState(false);
@@ -114,13 +115,26 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle"
+      className={pair ? "pair theme-pair" : "theme-toggle"}
       onClick={toggle}
       aria-label={isDark ? t("Switch to light theme") : t("Switch to dark theme")}
       title={isDark ? t("Light") : t("Dark")}
     >
-      <Sun />
-      <Moon />
+      {pair ? (
+        <>
+          <span>
+            <Sun />
+          </span>
+          <span>
+            <Moon />
+          </span>
+        </>
+      ) : (
+        <>
+          <Sun />
+          <Moon />
+        </>
+      )}
     </button>
   );
 }

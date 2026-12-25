@@ -87,18 +87,28 @@ export function LocaleSync() {
 }
 
 /** The header's 中文 / EN switch. */
-export function LanguageSwitch({ className }: { className?: string }) {
+/** `pair` shows both languages with the current one filled, for the phone menu. */
+export function LanguageSwitch({ className, pair = false }: { className?: string; pair?: boolean }) {
   const locale = useLocale();
   const next: Locale = locale === "zh" ? "en" : "zh";
   return (
     <button
       type="button"
-      className={className}
+      className={pair ? "pair" : className}
       onClick={() => setLocale(next)}
       aria-label={locale === "zh" ? "Switch to English" : "切换到中文"}
       title={locale === "zh" ? "English" : "中文"}
     >
-      {locale === "zh" ? "EN" : "中文"}
+      {pair ? (
+        <>
+          <span data-on={locale === "zh" ? undefined : ""}>EN</span>
+          <span data-on={locale === "zh" ? "" : undefined}>中文</span>
+        </>
+      ) : locale === "zh" ? (
+        "EN"
+      ) : (
+        "中文"
+      )}
     </button>
   );
 }

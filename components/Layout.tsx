@@ -13,6 +13,7 @@ import { FocusLine } from "./FocusLine";
 import { Search } from "./Search";
 import { SodexLogo } from "./SodexLogo";
 import { GuideWelcome } from "./GuideWelcome";
+import { NavIcon, type NavIconName } from "./NavIcon";
 import { NavProgress } from "./NavProgress";
 import { deployment } from "@/config/contracts";
 import { SEAPORT } from "@/config/seaport";
@@ -33,6 +34,8 @@ import "./Layout.css";
 interface NavItem {
   to: string;
   label: string;
+  /** Beside the label in the phone menu. The desktop bar is words only. */
+  icon: NavIconName;
   /** Match the path exactly. Only "/" needs it; everything else prefix-matches. */
   end?: boolean;
   /** Show the SoDEX symbol beside the label. */
@@ -62,7 +65,7 @@ type NavEntry = NavItem | NavGroup;
 const isGroup = (entry: NavEntry): entry is NavGroup => "items" in entry;
 
 const NAV: NavEntry[] = [
-  { to: "/", label: "Explore", end: true },
+  { to: "/", label: "Explore", icon: "explore", end: true },
   /**
    * Second, ahead of Mint and Collections.
    *
@@ -71,17 +74,17 @@ const NAV: NavEntry[] = [
    * collections, which is the order the site was built in rather than the
    * order anybody reads it in.
    */
-  { to: "/market", label: "Market" },
-  { to: "/mint", label: "Mint" },
-  { to: "/collections", label: "Collections" },
+  { to: "/market", label: "Market", icon: "market" },
+  { to: "/mint", label: "Mint", icon: "mint" },
+  { to: "/collections", label: "Collections", icon: "collections" },
   {
     label: "Community",
     items: [
-      { to: "/trenches", label: "Trenches", mark: true, note: "Free NFTs for SoDEX traders", thumb: "trenches", tag: "Free" },
-      { to: "/kols", label: "SoDEX KOLs", note: "Portraits of the SoDEX KOLs", thumb: "kols" },
+      { to: "/trenches", label: "Trenches", icon: "trenches", mark: true, note: "Free NFTs for SoDEX traders", thumb: "trenches", tag: "Free" },
+      { to: "/kols", label: "SoDEX KOLs", icon: "kols", note: "Portraits of the SoDEX KOLs", thumb: "kols" },
     ],
   },
-  { to: "/portfolio", label: "Portfolio" },
+  { to: "/portfolio", label: "Portfolio", icon: "portfolio" },
   /* /manage is not here, deliberately (2026-10-24): the page still works for
      anybody who types the address, and creating a collection still links to
      it, but it is not one of the places the site sends a visitor. */
@@ -100,21 +103,34 @@ export function Layout({ children }: { children: ReactNode }) {
     menu holding one row is a click for nothing and saves no room.
   */
   const { address: viewer } = useAccount();
-  const nav: NavEntry[] = canCreate(viewer)
-    ? [
-        ...NAV,
-        {
-          label: "More",
-          items: [
-            { to: "/create", label: "Create" },
-            { to: "/manage", label: "Manage" },
-          ],
-        },
-      ]
-    : [...NAV, { to: "/create", label: "Create" }];
+  const creator: NavItem[] = [
+    { to: "/create", label: "Create", icon: "create" },
+    ...(canCreate(viewer) ? [{ to: "/manage", label: "Manage", icon: "manage" } as const] : []),
+  ];
+  const nav: NavEntry[] = [...NAV, ...(creator.length > 1 ? [{ label: "More", items: creator }] : creator)];
+  /* Flat on a phone, with no headings (owner, 2026-08-30 and 2026-10-24). What
+     you trade with comes first, so Portfolio sits above the Community pages. */
+  const rows: NavItem[] = [
+    ...NAV.filter((entry): entry is NavItem => !isGroup(entry)),
+    ...NAV.filter(isGroup).flatMap((group) => group.items),
+    ...creator,
+  ];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+
+  /** A swipe back towards the edge it came from, followed by the finger. */
+  const swipe = useRef<{ x: number; y: number; at: number; dx: number; on: boolean } | null>(null);
+  const endSwipe = (mayClose: boolean) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (s === null || !s.on || panel.current === null) return;
+    /* Handing back to the stylesheet lets its transition finish the slide from here. */
+    panel.current.style.transform = "";
+    panel.current.style.transition = "";
+    const flicked = s.dx / Math.max(1, performance.now() - s.at) < -0.4;
+    if (mayClose && (flicked || s.dx < -panel.current.offsetWidth / 3)) setMenuOpen(false);
+  };
 
   const isActive = (item: NavItem) =>
     item.end === true ? pathname === item.to : pathname.startsWith(item.to);
@@ -165,6 +181,12 @@ export function Layout({ children }: { children: ReactNode }) {
       setMenuOpen(false);
     };
 
+    /* A window that grows past the drawer (a phone turned, a wallet's side panel
+       shut) hides it by stylesheet, and the scroll lock below would outlive it. */
+    const wide = window.matchMedia("(min-width: 961px)");
+    const onWide = () => wide.matches && setMenuOpen(false);
+    wide.addEventListener("change", onWide);
+
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
 
@@ -180,6 +202,7 @@ export function Layout({ children }: { children: ReactNode }) {
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
+      wide.removeEventListener("change", onWide);
       document.body.style.overflow = overflow;
     };
   }, [menuOpen]);
@@ -192,8 +215,25 @@ export function Layout({ children }: { children: ReactNode }) {
         {t("Skip to content")}
       </a>
 
-      <header className="header" data-menu-open={menuOpen ? "" : undefined}>
+      <header className="header">
         <div className="header-inner page">
+          {/* On the left, because the menu opens from the left: the close button
+              lands under the finger that opened it. */}
+          <button
+            ref={menuButton}
+            type="button"
+            className="menu-button"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            aria-label={menuOpen ? t("Close menu") : t("Open menu")}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span className="menu-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </button>
           <Link href="/" className="brand" aria-label={t("ValueMint, home")}>
             <span className="brand-mark" aria-hidden="true">
               <Mark />
@@ -220,27 +260,11 @@ export function Layout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="header-actions">
-            {/* Below 940 this hides and the drawer carries the switch instead,
-                so the phone header is only brand, wallet and the menu. */}
+            {/* Below 960 the language and theme switches move into the menu. */}
             <Search />
             <LanguageSwitch className="lang-switch" />
             <ThemeToggle />
             <Wallet />
-            <button
-              ref={menuButton}
-              type="button"
-              className="menu-button"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              aria-label={menuOpen ? t("Close menu") : t("Open menu")}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <span className="menu-bars" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-            </button>
           </div>
         </div>
       </header>
@@ -264,14 +288,36 @@ export function Layout({ children }: { children: ReactNode }) {
         inert={!menuOpen}
         aria-hidden={!menuOpen}
         data-open={menuOpen ? "" : undefined}
+        /* Every link closes it, the current page's too: that one changes no
+           path, so waiting for the route left the menu sitting open. */
+        onClick={(e) => {
+          if ((e.target as Element).closest("a") !== null) setMenuOpen(false);
+        }}
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          if (touch !== undefined && e.touches.length === 1) {
+            swipe.current = { x: touch.clientX, y: touch.clientY, at: performance.now(), dx: 0, on: false };
+          }
+        }}
+        onTouchMove={(e) => {
+          const s = swipe.current;
+          const touch = e.touches[0];
+          if (s === null || touch === undefined || panel.current === null) return;
+          s.dx = Math.min(0, touch.clientX - s.x);
+          const dy = Math.abs(touch.clientY - s.y);
+          /* The first few pixels decide: down the list, or back to the edge. */
+          if (!s.on) {
+            if (dy > 8 && dy > -s.dx) swipe.current = null;
+            if (s.dx > -8 || dy > -s.dx) return;
+            s.on = true;
+            panel.current.style.transition = "none";
+          }
+          panel.current.style.transform = `translateX(${s.dx}px)`;
+        }}
+        onTouchEnd={() => endSwipe(true)}
+        onTouchCancel={() => endSwipe(false)}
       >
         <div className="drawer-head">
-          <Link href="/" className="brand" aria-label={t("ValueMint, home")}>
-            <span className="brand-mark" aria-hidden="true">
-              <Mark />
-            </span>
-            <BrandName />
-          </Link>
           <button
             type="button"
             className="drawer-close"
@@ -285,19 +331,23 @@ export function Layout({ children }: { children: ReactNode }) {
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
+          <Link href="/" className="brand" aria-label={t("ValueMint, home")}>
+            <span className="brand-mark" aria-hidden="true">
+              <Mark />
+            </span>
+            <BrandName />
+          </Link>
         </div>
 
         <nav className="drawer-nav" aria-label={t("Primary")}>
-          {/* Flat on a phone (owner, 2026-10-24): a group's pages are rows like the rest, not folded. */}
-          {nav.flatMap((entry) => (isGroup(entry) ? entry.items : [entry])).map((item) => (
+          {rows.map((item) => (
             <DrawerLink key={item.to} item={item} active={isActive(item)} />
           ))}
         </nav>
 
         <div className="drawer-foot">
-          <LanguageSwitch className="lang-switch" />
-          <ThemeToggle />
-          <span className="drawer-chain">ValueChain · 286623</span>
+          <ThemeToggle pair />
+          <LanguageSwitch pair />
         </div>
       </div>
 
@@ -536,10 +586,7 @@ function DrawerLink({ item, active }: { item: NavItem; active: boolean }) {
       className={`drawer-link${active ? " is-active" : ""}`}
       aria-current={active ? "page" : undefined}
     >
-      {/* After the label, not before it. Leading, the one marked row started
-          62px in while the others sat flush, and a single icon does not justify
-          reserving the slot on every row. Trailing, every label aligns and the
-          mark reads as a tag on Trenches. */}
+      <NavIcon name={item.icon} />
       <span>{t(item.label)}</span>
       {item.mark === true ? <SodexLogo variant="mark" className="nav-mark" /> : null}
     </Link>

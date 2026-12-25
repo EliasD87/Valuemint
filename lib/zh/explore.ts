@@ -98,8 +98,6 @@ export const ZH_EXPLORE: Record<string, string> = {
   "Verified collection — {reason}": "已认证合集：{reason}",
   "An official SoDEX collection.": "SoDEX 官方合集。",
   "The first NFT collection on ValueChain.": "ValueChain 上的第一个 NFT 合集。",
-  "OG — the first ERC-721 collection on ValueChain, deployed 28 Aug 2026":
-    "OG：ValueChain 上的第一个 ERC-721 合集，部署于 2026 年 8 月 28 日",
 
   /* ----------------------------------------------------- collection stats */
   "Collection figures": "合集数据",
