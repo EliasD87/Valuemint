@@ -104,7 +104,7 @@ export function MarketFilters({
   const option = (c: CollectionOnSale) => ({
     value: c.address,
     label: c.name,
-    note: c.count.toLocaleString(),
+    note: c.count.toLocaleString("en-US"),
     image: avatarFor(c.address) ?? "",
   });
 
@@ -114,7 +114,7 @@ export function MarketFilters({
     ...(sealed > 0 ? [{ key: "s:opened", label: t("Opened"), count: pieces.length - sealed, tone: "opened" }] : []),
     ...(main?.values ?? []).map(({ value, count }) => ({
       key: `v:${value}`,
-      label: t(value === "SuperRare" ? "Super Rare" : value),
+      label: value === "SuperRare" ? "Super Rare" : value,
       count,
       tone: main?.type === "" ? tierClass(value) : undefined,
     })),
@@ -133,7 +133,7 @@ export function MarketFilters({
   /** "62 for sale, from 20 SOSO": the answer to whatever is pressed. */
   const answer = (
     <p className="mk-answer" aria-live="polite">
-      {loading ? null : <span>{t("{count} for sale", { count: shown.toLocaleString() })}</span>}
+      {loading ? null : <span>{t("{count} for sale", { count: shown.toLocaleString("en-US") })}</span>}
       {from === undefined ? null : <span className="mk-from">{t("from {price} SOSO", { price: formatSoso(from) })}</span>}
       {hidden > 0 ? (
         <button
@@ -154,7 +154,7 @@ export function MarketFilters({
           <div className="mk-cols" role="group" aria-label={t("Collection")}>
             <div className="mk-rail">
               <button type="button" className="mk-col mk-col-all" aria-pressed={query.collection === ""} onClick={() => choose("")}>
-                {t("All")} {loading ? null : <em>{total.toLocaleString()}</em>}
+                {t("All")} {loading ? null : <em>{total.toLocaleString("en-US")}</em>}
               </button>
               {buttons.map((c) => {
                 const art = avatarFor(c.address);
@@ -172,7 +172,7 @@ export function MarketFilters({
                         <img src={stillUrl(art, 96)} alt="" decoding="async" />
                       )}
                     </span>
-                    {c.name} <em>{c.count.toLocaleString()}</em>
+                    {c.name} <em>{c.count.toLocaleString("en-US")}</em>
                   </button>
                 );
               })}
@@ -197,7 +197,7 @@ export function MarketFilters({
             search={t("Search collections")}
             value={query.collection}
             onChange={choose}
-            options={[{ value: "", label: t("All collections"), ...(loading ? {} : { note: total.toLocaleString() }) }, ...collections.map(option)]}
+            options={[{ value: "", label: t("All collections"), ...(loading ? {} : { note: total.toLocaleString("en-US") }) }, ...collections.map(option)]}
           />
         </>
       ) : null}
@@ -213,7 +213,7 @@ export function MarketFilters({
                 aria-pressed={query.group === g.key}
                 onClick={() => onChange({ ...query, group: g.key })}
               >
-                {g.label} <em>{g.count.toLocaleString()}</em>
+                {g.label} <em>{g.count.toLocaleString("en-US")}</em>
               </button>
             ))}
           </div>
@@ -284,9 +284,9 @@ export function MarketFilters({
             const chosen = query.traits[type];
             return (
               <div key={type} className="mk-field">
-                <span>{t(type)}</span>
+                <span>{type}</span>
                 <Select
-                  label={t(type)}
+                  label={type}
                   value={chosen ?? ""}
                   onChange={(v) => setTrait(type, v)}
                   options={[
@@ -294,7 +294,7 @@ export function MarketFilters({
                     ...traitValues(pieces, type, matches, chosen).map(({ value, count }) => ({
                       value,
                       label: value,
-                      note: count.toLocaleString(),
+                      note: count.toLocaleString("en-US"),
                     })),
                   ]}
                 />

@@ -29,9 +29,9 @@ export function isUnrevealed(metadata: TokenMetadata | undefined): boolean {
  * Both fall back to the mint-out wording when no date is set, because that is
  * the promise being made when there is no date: true, and open-ended.
  */
-export function revealShort(held: { revealBy?: string }): string {
+export function revealShort(held: { revealBy?: string }, tag?: string): string {
   if (held.revealBy === undefined) return "At mint-out";
-  return new Date(`${held.revealBy}T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${held.revealBy}T00:00:00Z`).toLocaleDateString(tag, {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
@@ -54,16 +54,11 @@ export function revealPending(held: { revealBy?: string }, now: Date = new Date(
 }
 
 /** The reveal date alone, month spelled out — "October 2". None without a date. */
-export function revealDay(held: { revealBy?: string }): string | undefined {
+export function revealDay(held: { revealBy?: string }, tag?: string): string | undefined {
   if (held.revealBy === undefined) return undefined;
-  return new Date(`${held.revealBy}T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${held.revealBy}T00:00:00Z`).toLocaleDateString(tag, {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
   });
-}
-
-export function revealLong(held: { revealBy?: string }): string {
-  const day = revealDay(held);
-  return day === undefined ? "when the last one is minted" : `on ${day}`;
 }

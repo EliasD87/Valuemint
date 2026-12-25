@@ -18,7 +18,7 @@ import { TicketLeaderboard } from "@/components/TicketLeaderboard";
 import { TicketShare } from "@/components/TicketShare";
 import { WinnerStrip } from "@/components/WinnerStrip";
 import { TicketList, rangeText } from "@/components/TicketList";
-import { useT } from "@/lib/i18n";
+import { useLocaleTag, useT } from "@/lib/i18n";
 import "./TrenchesPerk.css";
 
 /**
@@ -119,9 +119,9 @@ function drawAtOf(draw: PerkDraw, block: bigint, head: bigint | undefined): stri
   return new Date(Date.now() + Number(block - head) * MEASURED_BLOCK_MS).toISOString();
 }
 
-function whenText(iso: string): string {
+function whenText(iso: string, tag: string): string {
   const d = new Date(iso);
-  const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const day = d.toLocaleDateString(tag, { month: "short", day: "numeric", timeZone: "UTC" });
   const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
   return `${day}, ${time} UTC`;
 }
@@ -129,6 +129,7 @@ function whenText(iso: string): string {
 /** One giveaway, from its entry in config/draws.ts (`DRAWS`). */
 export function TrenchesPerk({ draw: DRAW }: { draw: PerkDraw }) {
   const tr = useT();
+  const tag = useLocaleTag();
   const { address } = useAccount();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -310,7 +311,7 @@ export function TrenchesPerk({ draw: DRAW }: { draw: PerkDraw }) {
     {
       key: "snapshot",
       name: tr("Snapshot"),
-      when: whenText(DRAW.snapshotAt),
+      when: whenText(DRAW.snapshotAt, tag),
       block: DRAW.snapshotBlock,
       state: phase === "before" ? "now" : "done",
       /* While it is ahead, the clock on the ticket says when. */
@@ -357,7 +358,7 @@ export function TrenchesPerk({ draw: DRAW }: { draw: PerkDraw }) {
     {
       key: "draw",
       name: tr("Draw"),
-      when: announced ? whenText(drawAtOf(DRAW, drawBlock, head)) : tr("Coming soon"),
+      when: announced ? whenText(drawAtOf(DRAW, drawBlock, head), tag) : tr("Coming soon"),
       block: announced ? drawBlock : undefined,
       state: phase === "listed" ? "now" : phase === "drawn" ? "done" : "next",
       note:

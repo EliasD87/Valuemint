@@ -104,14 +104,14 @@ export function Activity({
         )}
         {!full && rows.length > shown.length ? (
           <span className="act-count">
-            {t("{shown} of {total}", { shown: shown.length, total: rows.length.toLocaleString() })}
+            {t("{shown} of {total}", { shown: shown.length, total: rows.length.toLocaleString("en-US") })}
           </span>
         ) : matching.length > 0 ? (
           <span className="act-count">
             {/* At the cap it is the newest of more, not all there are. */}
             {matching.length >= MAX_ACTIVITY_ROWS
-              ? t("Latest {count} events", { count: matching.length.toLocaleString() })
-              : matching.length === 1 ? t("1 event") : t("{count} events", { count: matching.length.toLocaleString() })}
+              ? t("Latest {count} events", { count: matching.length.toLocaleString("en-US") })
+              : matching.length === 1 ? t("1 event") : t("{count} events", { count: matching.length.toLocaleString("en-US") })}
           </span>
         ) : null}
       </div>

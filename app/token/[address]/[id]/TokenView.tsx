@@ -649,7 +649,7 @@ export function TokenView({
                 )}
               </span>
               {tierOf(metadata) !== undefined ? (
-                <span className={`chip chip-${tierClass(tierOf(metadata))}`}>{t(tierOf(metadata)!)}</span>
+                <span className={`chip chip-${tierClass(tierOf(metadata))}`}>{tierOf(metadata)}</span>
               ) : null}
               {trait(metadata, "Edition") !== undefined ? (
                 <span className="chip">{trait(metadata, "Edition")}</span>

@@ -64,7 +64,7 @@ export function PageTabs<K extends string>({
             right mid-read.
           */}
           {tab.count === undefined ? null : (
-            <span className="pt-count">{tab.count.toLocaleString()}</span>
+            <span className="pt-count">{tab.count.toLocaleString("en-US")}</span>
           )}
         </button>
       ))}

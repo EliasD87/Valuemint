@@ -15,7 +15,8 @@ import { ZH_COMMUNITY } from "@/lib/zh/community";
  * ## Rules
  *
  * - Never translated: collection names, token names, trait types and values
- *   (they are the collections' own), SOSO, WSOSO, ValueMint, ValueChain,
+ *   (they are the collections' own), and so the rarity words too: Common, Rare,
+ *   Legendary (owner, 2026-12-25). Never pass one to `t()`. Nor SOSO, WSOSO, ValueMint, ValueChain,
  *   SoDEX, Seaport, wallet names, addresses and numbers.
  * - No em dashes (the owner's rule for copy): use "，" or "：" instead.
  * - Terms, matching Cybereator's own Chinese notes (开盒 for opening):
@@ -26,8 +27,7 @@ import { ZH_COMMUNITY } from "@/lib/zh/community";
  *     activity 动态 · sale/sold 成交/已售出 · delisted 已下架
  *     wallet 钱包 · connect wallet 连接钱包 · approve 授权
  *     opened 已开盒 · sealed 未开盒 · reveal 揭示
- *     rarity 稀有度 · Common 普通 · Uncommon 罕见 · Rare 稀有 · Epic 史诗
- *     Legendary 传说 · SuperRare 超稀有 · traits 特征
+ *     rarity 稀有度 · traits 特征
  *     advanced filters 高级筛选 · portfolio 资产 · expires 到期 · fee 手续费
  */
 export const ZH: Record<string, string> = {

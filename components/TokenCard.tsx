@@ -19,7 +19,7 @@ import { bundledArtworkFor, cachedArtwork, soleArtworkFor, thumbnailFor } from "
 import { offersAllowed } from "@/config/kols";
 import { useNextDraw } from "@/hooks/useNextDraw";
 import { DrawBadge } from "@/components/DrawBadge";
-import { useT } from "@/lib/i18n";
+import { currentTag, useT } from "@/lib/i18n";
 import { GenesisFrame } from "@/components/GenesisFrame";
 import { CybereatorCard } from "@/components/CybereatorCard";
 import { CYBEREATOR } from "@/lib/cybereator";
@@ -245,7 +245,7 @@ function GenericCard({
     framed ? (
       <GenesisFrame
         tier={token.tier}
-        sealedLabel={awaitingReveal !== undefined ? (awaitingReveal.revealBy === undefined ? t("Reveals at mint-out") : t("Reveals {date}", { date: revealShort(awaitingReveal) })) : undefined}
+        sealedLabel={awaitingReveal !== undefined ? (awaitingReveal.revealBy === undefined ? t("Reveals at mint-out") : t("Reveals {date}", { date: revealShort(awaitingReveal, currentTag()) })) : undefined}
       >
         {art}
       </GenesisFrame>
@@ -336,7 +336,7 @@ function GenericCard({
         */}
         {/* A framed card names its tier on the nameplate instead. */}
         {framed ? null : token.tier !== undefined ? (
-          <span className={`tcard-ribbon chip-${tier}`}>{t(token.tier)}</span>
+          <span className={`tcard-ribbon chip-${tier}`}>{token.tier}</span>
         ) : awaitingReveal !== undefined ? (
           /*
             A sealed piece has no tier to show, and the slot where every other
@@ -346,7 +346,7 @@ function GenericCard({
           */
           <span className="tcard-ribbon tcard-ribbon-sealed">
             <SealIcon size={10} />
-            {(awaitingReveal.revealBy === undefined ? t("Reveals at mint-out") : t("Reveals {date}", { date: revealShort(awaitingReveal) }))}
+            {(awaitingReveal.revealBy === undefined ? t("Reveals at mint-out") : t("Reveals {date}", { date: revealShort(awaitingReveal, currentTag()) }))}
           </span>
         ) : null}
 

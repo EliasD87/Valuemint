@@ -8,7 +8,8 @@ import { useVerifiedContracts } from "@/hooks/useVerifiedContracts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Wallet } from "./Wallet";
 import { ThemeToggle } from "./ThemeToggle";
-import { LanguageSwitch, LocaleSync, useT } from "@/lib/i18n";
+import { LanguageMenu } from "./LanguageMenu";
+import { LocaleSync, useT } from "@/lib/i18n";
 import { FocusLine } from "./FocusLine";
 import { Search } from "./Search";
 import { SodexLogo } from "./SodexLogo";
@@ -263,7 +264,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="header-actions">
             {/* Below 960 the language and theme switches move into the menu. */}
             <Search />
-            <LanguageSwitch className="lang-switch" />
+            <LanguageMenu />
             <ThemeToggle />
             <Wallet />
           </div>
@@ -348,7 +349,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <div className="drawer-foot">
           <ThemeToggle pair />
-          <LanguageSwitch pair />
+          <LanguageMenu drawer />
         </div>
       </div>
 

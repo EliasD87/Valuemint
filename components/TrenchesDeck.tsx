@@ -133,7 +133,7 @@ export function TrenchesDeck({
                 meta={
                   <>
                     <b>{t.min === 0 ? tr("Any trade") : formatVolume(t.min)}</b>
-                    {claimed?.[i] === undefined ? null : claimed[i] === 0 ? ` · ${tr("none yet")}` : ` · ${tr("{count} claimed", { count: claimed[i]!.toLocaleString() })}`}
+                    {claimed?.[i] === undefined ? null : claimed[i] === 0 ? ` · ${tr("none yet")}` : ` · ${tr("{count} claimed", { count: claimed[i]!.toLocaleString("en-US") })}`}
                   </>
                 }
               />

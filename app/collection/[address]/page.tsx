@@ -89,7 +89,7 @@ export async function generateMetadata({
   const name = share?.name ?? "Collection";
   const title = share?.symbol === undefined ? name : `${name} (${share.symbol})`;
   const minted =
-    share?.minted === undefined ? "" : ` ${share.minted.toLocaleString()} minted so far.`;
+    share?.minted === undefined ? "" : ` ${share.minted.toLocaleString("en-US")} minted so far.`;
   const description = `${name} on ValueChain.${minted} Browse the pieces, mint, buy and make offers on ValueMint.`;
 
   const images = share?.image === undefined ? undefined : [{ url: share.image, alt: name }];

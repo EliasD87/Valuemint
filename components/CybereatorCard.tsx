@@ -132,7 +132,7 @@ export function CybereatorCard({
             <i aria-hidden="true">·</i>
           </>
         )}
-        {token.tier === undefined ? null : <b className={`cyc-level cyc-level-${level ?? "none"}`}>{t(token.tier)}</b>}
+        {token.tier === undefined ? null : <b className={`cyc-level cyc-level-${level ?? "none"}`}>{token.tier}</b>}
       </span>
     );
 

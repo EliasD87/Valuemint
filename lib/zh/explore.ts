@@ -1,18 +1,5 @@
 /** Simplified Chinese for the explore screens. See lib/i18n.zh.ts for the rules. */
 export const ZH_EXPLORE: Record<string, string> = {
-  /* ---------------------------------------------------------- rarity words
-     Reach `t()` from data (token tiers, the market's chips, the sealed pot). */
-  Common: "普通",
-  Uncommon: "罕见",
-  Rare: "稀有",
-  Epic: "史诗",
-  Legendary: "传说",
-  SuperRare: "超稀有",
-  "Super Rare": "超稀有",
-  "Common box": "普通盒",
-  "Uncommon box": "罕见盒",
-  "Rare box": "稀有盒",
-  "Super Rare box": "超稀有盒",
   Others: "其他",
   All: "全部",
   Opened: "已开盒",
@@ -57,10 +44,8 @@ export const ZH_EXPLORE: Record<string, string> = {
     "可对单件藏品、某个特征或整个合集出价。在有人接受之前，你的 WSOSO 一直留在你的钱包里。",
   "List a whole level": "按等级整批挂单",
   "Price every Common at once, or pick exactly which pieces go up.":
-    "一次为所有普通藏品定价，或精确挑选要挂单的藏品。",
+    "一次为所有 Common 藏品定价，或精确挑选要挂单的藏品。",
   "Your portfolio": "你的资产",
-  "Everything you hold, what it is worth at the floor, and the offers waiting on it.":
-    "你持有的全部藏品、按地板价计算的价值，以及等待你处理的出价。",
 
   /* ------------------------------------------------------ top collections */
   Collection: "合集",
@@ -297,4 +282,8 @@ export const ZH_EXPLORE: Record<string, string> = {
   "Covers any Cybereator already opened when it is sold to you, any rarity, including pieces opened after you place the offer. A sealed piece is refused on chain.": "覆盖成交时已开盒的任意 Cybereator，不限稀有度，包括你出价之后才开盒的藏品。未开盒的藏品会被链上拒绝。",
   "Nothing by that name": "没有找到该名称",
   "Search collections": "搜索合集",
+
+  /* Added 2026-12-25, with Japanese and Portuguese. */
+  "Everything you hold, what you have listed, and the offers waiting on it.": "你持有的全部藏品、已挂单的藏品，以及等待你处理的出价。",
+  "on {day}": "{day}",
 };

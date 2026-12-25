@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type { ActivityRow } from "@/hooks/useActivity";
 import { bucketVolume, topCollections, type Bucket, type Grain } from "@/lib/volumeBuckets";
 import { formatSoso, shortAddress } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { currentTag, useT } from "@/lib/i18n";
 import "@/styles/pulse.css";
 
 /**
@@ -75,17 +75,17 @@ function tickLabel(value: number): string {
 
 /* Buckets start on the hour, so minutes are always ":00" and only cost width:
    "6 PM", or "18" where the reader's locale counts that way. */
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(currentTag(), { hour: "numeric" });
 
 /* Assembled rather than asked for in one call: `{ weekday, day }` together
    comes back as "22 Tue" in Chrome's en-US, which nobody writes. */
 const day = (ms: number) =>
-  `${new Date(ms).toLocaleDateString([], { weekday: "short" })} ${new Date(ms).getDate()}`;
+  `${new Date(ms).toLocaleDateString(currentTag(), { weekday: "short" })} ${new Date(ms).getDate()}`;
 
 /** What a bucket covers, the way a person would say it. */
 function spanLabel(bucket: Bucket, grain: Grain): string {
   if (grain === "day") {
-    return `${day(bucket.start)} ${new Date(bucket.start).toLocaleDateString([], { month: "short" })}`;
+    return `${day(bucket.start)} ${new Date(bucket.start).toLocaleDateString(currentTag(), { month: "short" })}`;
   }
   return `${day(bucket.start)} · ${time(bucket.start)} – ${time(bucket.end)}`;
 }

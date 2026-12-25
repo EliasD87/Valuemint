@@ -3,8 +3,8 @@
 import { useReadContracts } from "wagmi";
 import { heldBackFor } from "@/config/reveal";
 import { ValueChainCollectionAbi, deployment } from "@/config/contracts";
-import { revealDay, revealLong, revealPending } from "@/lib/unrevealed";
-import { useT } from "@/lib/i18n";
+import { revealDay, revealPending } from "@/lib/unrevealed";
+import { currentTag, useT } from "@/lib/i18n";
 import "./Unrevealed.css";
 
 /** A padlock, for anything sealed. Inherits the text colour. */
@@ -67,7 +67,7 @@ export function SealedNotice({ collection }: { collection: `0x${string}` | undef
   const open = data?.[0]?.status === "success" && data[0].result === true;
   const left = data?.[1]?.status === "success" ? Number(data[1].result as bigint) : undefined;
   const canMint = open && left !== undefined && left > 0;
-  const day = revealDay(held);
+  const day = revealDay(held, currentTag());
 
   return (
     <aside className="ur-notice" aria-labelledby="ur-notice-title">
@@ -79,7 +79,7 @@ export function SealedNotice({ collection }: { collection: `0x${string}` | undef
           {/* No date: its own sentence, so each language can say "at mint-out" its own way. */}
           {held.revealBy === undefined
             ? tr("{count} pieces are sealed, revealed when the last one is minted", { count: held.count })
-            : tr("{count} pieces are sealed, revealed {when}", { count: held.count, when: revealLong(held) })}
+            : tr("{count} pieces are sealed, revealed {when}", { count: held.count, when: tr("on {day}", { day: day! }) })}
         </p>
         {canMint ? (
           <p className="ur-notice-lead">
@@ -92,7 +92,7 @@ export function SealedNotice({ collection }: { collection: `0x${string}` | undef
         {held.tiers.map((t) => (
           <li key={t.name} className={`ur-chip ur-chip-${t.name.toLowerCase()}`}>
             <span className="ur-chip-count">{t.count}</span>
-            <span className="ur-chip-name">{tr(t.name)}</span>
+            <span className="ur-chip-name">{t.name}</span>
           </li>
         ))}
       </ul>
@@ -137,12 +137,12 @@ export function Unrevealed({ collection }: { collection: `0x${string}` | undefin
   const held = heldBackFor(collection);
   if (held === undefined) return null;
 
-  const when = revealLong(held);
+  const day = revealDay(held, currentTag());
   /* The bold count sits wherever the language puts it. */
   const [oneOfBefore, oneOfAfter = ""] = (
     held.revealBy === undefined
       ? tr("One of {count} sealed pieces. Yours is revealed when the last one is minted.")
-      : tr("One of {count} sealed pieces. Yours is revealed {when}.", { when })
+      : tr("One of {count} sealed pieces. Yours is revealed {when}.", { when: tr("on {day}", { day: day! }) })
   ).split("{count}");
 
   return (
@@ -166,7 +166,7 @@ export function Unrevealed({ collection }: { collection: `0x${string}` | undefin
           {held.tiers.map((t) => (
             <li key={t.name} className={`ur-chip ur-chip-${t.name.toLowerCase()}`}>
               <span className="ur-chip-count">{t.count}</span>
-              <span className="ur-chip-name">{tr(t.name)}</span>
+              <span className="ur-chip-name">{t.name}</span>
             </li>
           ))}
         </ul>

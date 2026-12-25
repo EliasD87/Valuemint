@@ -11,7 +11,27 @@
  *
  * Deliberately plain. Its only jobs are to not be a white screen, to say
  * something true, and to offer a reload.
+ *
+ * Its few words are here in every language for the same reason: the
+ * dictionaries are part of what may have failed to load.
  */
+const WORDS = {
+  en: ["The site failed to start.", "This is a fault on our side, not with your wallet. Nothing was signed and nothing was changed on chain.", "Reload", "Reference"],
+  zh: ["网站未能启动。", "这是我们这边的问题，与你的钱包无关。没有签署任何内容，链上也没有任何更改。", "重新加载", "参考编号"],
+  ja: ["サイトを起動できませんでした。", "これは当サイト側の問題で、ウォレットの問題ではありません。署名は行われておらず、チェーン上の変更もありません。", "再読み込み", "参照番号"],
+  pt: ["O site não conseguiu iniciar.", "A falha é nossa, não da sua carteira. Nada foi assinado e nada mudou na blockchain.", "Recarregar", "Referência"],
+} as const;
+
+function words(): readonly [string, string, string, string] {
+  try {
+    const saved = window.localStorage.getItem("valuemint:locale");
+    if (saved !== null && saved in WORDS) return WORDS[saved as keyof typeof WORDS];
+  } catch {
+    /* Storage can be off. */
+  }
+  return WORDS.en;
+}
+
 export default function GlobalError({
   error,
   reset,
@@ -19,6 +39,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [title, text, reload, reference] = words();
   return (
     <html lang="en">
       <body
@@ -56,11 +77,10 @@ export default function GlobalError({
               lineHeight: 1.15,
             }}
           >
-            The site failed to start.
+            {title}
           </h1>
           <p style={{ margin: "1rem 0 0", color: "#a3adbd" }}>
-            This is a fault on our side, not with your wallet. Nothing was signed and
-            nothing was changed on chain.
+            {text}
           </p>
 
           <button
@@ -79,12 +99,12 @@ export default function GlobalError({
               cursor: "pointer",
             }}
           >
-            Reload
+            {reload}
           </button>
 
           {error.digest === undefined ? null : (
             <p style={{ marginTop: "1.5rem", fontSize: "0.82rem", color: "#737e90" }}>
-              Reference {error.digest}
+              {reference} {error.digest}
             </p>
           )}
         </main>

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { WalletMark } from "@/components/WalletMark";
 import { deployment } from "@/config/contracts";
-import { timeAgo, timeAgoShort, tinyAddress } from "@/lib/format";
+import { agoLong, agoShort } from "@/lib/ago";
+import { timeAgoShort, tinyAddress } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 /** The cells every history table shares: what happened, who, and when. */
@@ -49,16 +50,16 @@ export function EventTag({ event }: { event: TradeEvent }) {
 export function When({ block, head }: { block: bigint; head: bigint | undefined }) {
   const t = useT();
   const at = head === undefined ? undefined : Math.floor(Date.now() / 1000) - Number(head - block) * SECONDS_PER_BLOCK;
-  const ago = at === undefined ? undefined : timeAgoShort(at);
+  const ago = at === undefined ? undefined : agoShort(t, at);
   return (
     <a
       className="tr-when"
       href={`${deployment.explorer}/block/${block.toString()}`}
       target="_blank"
       rel="noreferrer noopener"
-      title={`${at === undefined ? "" : `${timeAgo(at)} · `}${t("block #{block}", { block: block.toString() })}`}
+      title={`${at === undefined ? "" : `${agoLong(t, at)} · `}${t("block #{block}", { block: block.toString() })}`}
     >
-      {ago === undefined ? `#${block.toString()}` : ago === "now" ? t("just now") : t("{ago} ago", { ago })}
+      {ago === undefined ? `#${block.toString()}` : timeAgoShort(at!) === "now" ? t("just now") : t("{ago} ago", { ago })}
     </a>
   );
 }

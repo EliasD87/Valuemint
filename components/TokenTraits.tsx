@@ -76,7 +76,7 @@ export function TokenTraits({
                 <span className="tt-val">{String(a.value)}</span>
                 {isDesign && share !== undefined ? (
                   <span className="tt-share">
-                    {minted.toLocaleString()} &middot; {share.toFixed(1)}%
+                    {minted.toLocaleString("en-US")} &middot; {share.toFixed(1)}%
                   </span>
                 ) : null}
                 {/* How much of the collection shares this value, where the source says (Cybereator's catalog). */}

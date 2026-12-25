@@ -364,9 +364,8 @@
   padding-block: 0;
 }
 
-/* The bare controls: search, language and theme, here and in the drawer. */
+/* The bare controls: search and theme. The globe matches them (LanguageMenu.css). */
 .search-trigger,
-.lang-switch,
 .theme-toggle {
   display: inline-grid;
   place-items: center;
@@ -380,17 +379,9 @@
 }
 
 .search-trigger:hover,
-.lang-switch:hover,
 .theme-toggle:hover {
   color: var(--ink);
   background: var(--paper-3);
-}
-
-.lang-switch {
-  padding-inline: 0.55rem;
-  font-size: var(--step--1);
-  font-weight: 500;
-  line-height: 1;
 }
 
 /* ========================================================== compact header */
@@ -1497,7 +1488,7 @@
 
 /* On phones it moves into the drawer with the theme switch. */
 @media (max-width: 960px) {
-  .header-actions > .lang-switch {
+  .header-actions > .lang {
     display: none;
   }
 }

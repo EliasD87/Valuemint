@@ -10,7 +10,8 @@ import { PulseVolume } from "@/components/PulseVolume";
 import { Select } from "@/components/Select";
 import { Soso } from "@/components/Soso";
 import { isHidden } from "@/config/hidden";
-import { formatSoso, formatSosoFixed, shortAddress, timeAgo } from "@/lib/format";
+import { agoLong } from "@/lib/ago";
+import { formatSoso, formatSosoFixed, shortAddress } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 /* `.page`, `.section` and `.dim` live in `home.css`, the same way /market,
    /mint and /portfolio reach them. */
@@ -271,7 +272,7 @@ export function StatsView({ seed }: { seed?: StatsSeed }) {
   const when = (block: bigint) =>
     head === undefined
       ? `#${block.toString()}`
-      : timeAgo(Math.floor(Date.now() / 1000) - Number(head - block) * SECONDS_PER_BLOCK);
+      : agoLong(t, Math.floor(Date.now() / 1000) - Number(head - block) * SECONDS_PER_BLOCK);
 
   /**
    * The widest values each column will hold, as a few invisible rows.

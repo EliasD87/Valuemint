@@ -313,8 +313,8 @@ export function CollectionOffers({ collection }: { collection: `0x${string}` }) 
                 const label = g.type === undefined ? tr(g.value) : `${g.type}: ${g.value}`;
                 const name = (
                   <span className="co-what">
-                    {g.type === undefined ? null : <span className="co-type">{tr(g.type)}</span>}
-                    {tr(g.value)}
+                    {g.type === undefined ? null : <span className="co-type">{g.type}</span>}
+                    {g.type === undefined ? tr(g.value) : g.value}
                   </span>
                 );
                 const top = g.offers[0]!;
@@ -518,14 +518,14 @@ function CollectionOfferDialog({
     chosen === undefined
       ? ""
       : tr(chosen.count === 1 ? "Covers exactly the {count} piece with {trait}. A holder of any other piece cannot sell into it." : "Covers exactly the {count} pieces with {trait}. A holder of any other piece cannot sell into it.", {
-          count: chosen.count.toLocaleString(),
+          count: chosen.count.toLocaleString("en-US"),
         })
   ).split("{trait}");
   const [growingBefore, growingAfter = ""] = (
     bound === undefined
       ? ""
       : tr("Covers every piece with {trait} minted so far, up to #{bound}. Pieces minted after you place the offer aren’t included, and a holder of any other piece cannot sell into it.", {
-          bound: bound.toLocaleString(),
+          bound: bound.toLocaleString("en-US"),
         })
   ).split("{trait}");
   const [openedBefore, openedAfter = ""] = (
@@ -535,14 +535,14 @@ function CollectionOfferDialog({
           chosen.count === 1
             ? "Covers the {count} opened piece with {trait}. Sealed pieces and pieces opened after you place the offer aren’t included, and a holder of any other piece cannot sell into it."
             : "Covers the {count} opened pieces with {trait}. Sealed pieces and pieces opened after you place the offer aren’t included, and a holder of any other piece cannot sell into it.",
-          { count: chosen.count.toLocaleString() },
+          { count: chosen.count.toLocaleString("en-US") },
         )
   ).split("{trait}");
 
   const countNote = (count: number) =>
     bound === undefined
-      ? tr(count === 1 ? "{count} piece" : "{count} pieces", { count: count.toLocaleString() })
-      : tr(opened ? "{count} opened" : "{count} minted", { count: count.toLocaleString() });
+      ? tr(count === 1 ? "{count} piece" : "{count} pieces", { count: count.toLocaleString("en-US") })
+      : tr(opened ? "{count} opened" : "{count} minted", { count: count.toLocaleString("en-US") });
 
   return createPortal(
     <>
@@ -592,7 +592,7 @@ function CollectionOfferDialog({
               {ladderType !== undefined ? (
                 <div className="co-ladder">
                   <Select
-                    label={tr(ladderType)}
+                    label={ladderType}
                     className={`co-ladder-pick co-ladder-${unopened ? "unopened" : anyOpened ? "anyopened" : chosen.value.toLowerCase()}`}
                     value={unopened ? UNOPENED : anyOpened ? ANY_OPENED : chosen.value}
                     onChange={(v) => {
@@ -603,7 +603,7 @@ function CollectionOfferDialog({
                     options={[
                       ...(canUnopened ? [{ value: UNOPENED, label: tr("Unopened"), note: tr("sealed only") }] : []),
                       ...(canAnyOpened ? [{ value: ANY_OPENED, label: tr("Any opened"), note: tr("any rarity") }] : []),
-                      ...levels.map((s) => ({ value: s.value, label: tr(s.value), note: countNote(s.count) })),
+                      ...levels.map((s) => ({ value: s.value, label: s.value, note: countNote(s.count) })),
                     ]}
                   />
                 </div>

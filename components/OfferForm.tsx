@@ -465,7 +465,7 @@ export function useCollectionOfferTarget(
             : tr("any piece with {trait} minted so far", { trait: trait.label })
           : trait.count === 1
             ? tr("any piece with {trait} (1 piece)", { trait: trait.label })
-            : tr("any piece with {trait} ({count} pieces)", { trait: trait.label, count: trait.count.toLocaleString() }),
+            : tr("any piece with {trait} ({count} pieces)", { trait: trait.label, count: trait.count.toLocaleString("en-US") }),
     place: (amount, days, quantity) =>
       guard !== false
         ? trade.makeOffer(undefined, amount, days, undefined, undefined, quantity ?? 1n, guard)

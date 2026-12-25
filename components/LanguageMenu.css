@@ -1,0 +1,84 @@
+/* The globe and its list (components/LanguageMenu.tsx), in the wallet menu's shell. */
+.lang {
+  position: relative;
+  flex: none;
+}
+
+/* The bare header control: see "One height for everything" in Layout.css. */
+.lang-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: var(--ctl, 36px);
+  min-width: var(--ctl, 36px);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  transition: color var(--fast), background var(--fast);
+}
+
+.lang-button:hover,
+.lang-button[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 50;
+  width: 9.5rem;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 0.6rem;
+  border-radius: calc(var(--r-md) - 4px);
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-align: left;
+}
+
+.lang-item:hover,
+.lang-item[aria-checked="true"] {
+  color: var(--ink);
+}
+
+.lang-item:hover {
+  background: var(--paper-3);
+}
+
+.lang-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The phone menu's foot: a filled pill like the theme pair beside it, opening upwards. */
+.lang.is-drawer .lang-button {
+  height: 44px;
+  padding: 0 1rem 0 0.85rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.lang.is-drawer .lang-menu {
+  top: auto;
+  bottom: calc(100% + 0.5rem);
+}
+
+.lang.is-drawer .lang-item {
+  min-height: 42px;
+}

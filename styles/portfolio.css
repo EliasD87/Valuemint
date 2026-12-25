@@ -354,11 +354,10 @@
 
 .pf-c {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
   grid-template-areas:
-    "thumb name  name"
-    "thumb meta  value"
-    "thumb bar   bar";
+    "thumb name"
+    "thumb meta";
   align-items: center;
   gap: 0.05rem 0.7rem;
   width: 100%;
@@ -438,42 +437,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.pf-c-value {
-  grid-area: value;
-  justify-self: end;
-  font-size: var(--step--2);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.pf-c-none {
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-/* Share of the wallet's value, as a bar. Quiet until the row is picked. */
-.pf-c-bar {
-  grid-area: bar;
-  display: block;
-  height: 3px;
-  margin-top: 0.4rem;
-  border-radius: var(--r-pill);
-  background: var(--line);
-  overflow: hidden;
-}
-
-.pf-c-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ink-3);
-}
-
-.pf-c[aria-pressed="true"] .pf-c-bar i {
-  background: var(--ink);
 }
 
 /* ------------------------------------------------ the picked collection */
@@ -1079,10 +1042,6 @@
     border-radius: 6px;
   }
 
-  .pf-c-value,
-  .pf-c-bar {
-    display: none;
-  }
 }
 
 @media (max-width: 720px) {

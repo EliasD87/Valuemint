@@ -17,6 +17,7 @@ import { isDisplayable } from "@/lib/traitRoles";
 import "@/styles/token.css";
 import { Activity } from "@/components/Activity";
 import { MovingArt } from "@/components/MovingArt";
+import { useT } from "@/lib/i18n";
 
 /**
  * The ERC-1155 token page.
@@ -38,6 +39,7 @@ export function MultiTokenView({
   collection: `0x${string}`;
   tokenId: bigint;
 }) {
+  const t = useT();
   const { address } = useAccount();
   const { data: metadata, isLoading } = useMultiTokenMetadata(collection, tokenId);
   const trade = useSeaportTrade(collection);
@@ -83,13 +85,13 @@ export function MultiTokenView({
   return (
     <section className="page section">
       <Link className="token-back" href={`/collection/${collection}`}>
-        &larr; Back to the collection
+        &larr; {t("Back to the collection")}
       </Link>
 
       <div className="token-layout">
         <div className="token-art card">
           {image === undefined ? (
-            <div className="token-art-empty">{isLoading ? "Loading…" : "No artwork"}</div>
+            <div className="token-art-empty">{isLoading ? t("Loading…") : t("No artwork")}</div>
           ) : (
             /* Through the proxy, same as the 721 page: the original can be a
                6.58 MB GIF, and this rendered it raw. See `MovingArt`. */
@@ -101,26 +103,26 @@ export function MultiTokenView({
           <h1 className="token-title">{metadata?.name ?? `#${tokenId}`}</h1>
 
           <div className="token-badges">
-            <span className="chip">Edition token</span>
-            {balance > 0n ? <span className="chip chip-up">You hold {balance.toString()}</span> : null}
+            <span className="chip">{t("Edition token")}</span>
+            {balance > 0n ? <span className="chip chip-up">{t("You hold {count}", { count: balance.toString() })}</span> : null}
             <ShareLink />
           </div>
 
           <dl className="token-facts">
             <div>
-              <dt>Token ID</dt>
+              <dt>{t("Token ID")}</dt>
               <dd>#{tokenId.toString()}</dd>
             </div>
             <div>
-              <dt>Sellers</dt>
+              <dt>{t("Sellers")}</dt>
               <dd>{loadingListings ? "…" : listings.length}</dd>
             </div>
             <div>
-              <dt>From</dt>
+              <dt>{t("Lowest price")}</dt>
               <dd>
                 {cheapest === undefined ? (
                   // Absence of data is not absence of listings.
-                  logsUnavailable ? "Unknown" : "Not listed"
+                  logsUnavailable ? t("Unknown") : t("Not listed")
                 ) : (
                   <Soso size={16}>{formatSoso(cheapest.unitPrice)}</Soso>
                 )}
@@ -131,13 +133,12 @@ export function MultiTokenView({
           {/* ------------------------------------------------------ buying */}
           <div className="token-panel card">
             <p className="token-panel-title">
-              {listings.length === 0 ? "Nobody is selling this yet" : "For sale"}
+              {listings.length === 0 ? t("Nobody is selling this yet") : t("For sale")}
             </p>
 
             {listings.length === 0 ? (
               <p className="token-note">
-                This is an edition, so any holder can list some of theirs. When they do, every
-                open offer shows here with its own price.
+                {t("This is an edition, so any holder can list some of theirs. When they do, every listing shows here with its own price.")}
               </p>
             ) : (
               <ul className="multi-list">
@@ -156,15 +157,15 @@ export function MultiTokenView({
                     <li key={l.seller} className="multi-row">
                       <div className="multi-row-head">
                         <Soso size={16}>{formatSoso(l.unitPrice)}</Soso>
-                        <span className="multi-unit">each</span>
-                        <span className="multi-left">{l.amount.toString()} left</span>
+                        <span className="multi-unit">{t("each")}</span>
+                        <span className="multi-left">{t("{count} left", { count: l.amount.toString() })}</span>
                       </div>
                       <p className="multi-seller">
                         {isMine ? (
-                          "Your listing"
+                          t("Your listing")
                         ) : (
                           <>
-                            Seller <AddressLink address={l.seller} />
+                            {t("Seller")} <AddressLink address={l.seller} />
                           </>
                         )}
                       </p>
@@ -176,13 +177,13 @@ export function MultiTokenView({
                           disabled={busy}
                           onClick={() => trade.cancelOrder(l.order)}
                         >
-                          {trade.busy ? "Working…" : "Cancel listing"}
+                          {trade.busy ? t("Working…") : t("Cancel listing")}
                         </button>
                       ) : (
                         <div className="multi-buy">
                           <input
                             inputMode="numeric"
-                            aria-label="How many to buy"
+                            aria-label={t("How many to buy")}
                             value={raw}
                             onChange={(e) =>
                               setBuyAmounts((m) => ({
@@ -205,10 +206,10 @@ export function MultiTokenView({
                             onClick={() => fill.buyPartial(l.order, want)}
                           >
                             {address === undefined
-                              ? "Connect a wallet"
+                              ? t("Connect a wallet")
                               : !valid
-                                ? `Up to ${l.amount}`
-                                : `Buy ${want} for ${formatEther(l.unitPrice * want)} SOSO`}
+                                ? t("Up to {count}", { count: l.amount.toString() })
+                                : t("Buy {count} for {price} SOSO", { count: want.toString(), price: formatEther(l.unitPrice * want) })}
                           </button>
                         </div>
                       )}
@@ -222,27 +223,26 @@ export function MultiTokenView({
           {/* ------------------------------------------------------ selling */}
           {balance > 0n && mine === undefined ? (
             <div className="token-panel card">
-              <p className="token-panel-title">Sell some of yours</p>
+              <p className="token-panel-title">{t("Sell some of yours")}</p>
 
               {needsApproval ? (
                 <>
                   <p className="token-note">
-                    The marketplace needs permission to move these when they sell. They stay in
-                    your wallet either way — one transaction, once per collection.
+                    {t("The marketplace needs permission to move these when they sell. They stay in your wallet either way. It takes one transaction, once per collection.")}
                   </p>
                   <button
                     className="btn btn-primary btn-block"
                     disabled={trade.busy}
                     onClick={() => trade.approve()}
                   >
-                    {trade.busy ? "Approving…" : "Approve marketplace"}
+                    {trade.busy ? t("Approving…") : t("Approve marketplace")}
                   </button>
                 </>
               ) : (
                 <>
                   <div className="multi-fields">
                     <label>
-                      <span className="offers-label">How many</span>
+                      <span className="offers-label">{t("How many")}</span>
                       <input
                         inputMode="numeric"
                         value={sellAmount}
@@ -250,7 +250,7 @@ export function MultiTokenView({
                       />
                     </label>
                     <label>
-                      <span className="offers-label">Price each</span>
+                      <span className="offers-label">{t("Price each")}</span>
                       <div className="field-suffix">
                         <input
                           inputMode="decimal"
@@ -264,8 +264,7 @@ export function MultiTokenView({
                   </div>
 
                   <p className="token-note">
-                    You hold {balance.toString()}. Listings stand for 90 days and you can cancel
-                    at any time; a buyer may take some rather than all of them.
+                    {t("You hold {count}. Listings stand for 90 days and you can cancel at any time. A buyer may take some rather than all of them.", { count: balance.toString() })}
                   </p>
 
                   <button
@@ -280,12 +279,12 @@ export function MultiTokenView({
                     onClick={() => trade.listMulti(tokenId, wantedToSell, unitPrice)}
                   >
                     {trade.signing
-                      ? "Confirm in wallet…"
+                      ? t("Confirm in wallet…")
                       : trade.confirming
-                        ? "Listing…"
+                        ? t("Listing…")
                         : wantedToSell > balance
-                          ? `You only hold ${balance}`
-                          : "List for sale"}
+                          ? t("You only hold {count}", { count: balance.toString() })
+                          : t("List for sale")}
                   </button>
                 </>
               )}
@@ -297,14 +296,14 @@ export function MultiTokenView({
             confirming={fill.confirming || trade.confirming}
             success={fill.isSuccess || trade.isSuccess}
             error={fill.error ?? trade.error}
-            successLabel="Done"
+            successLabel={t("Done")}
           />
 
           <Activity collection={collection} tokenId={tokenId} />
 
           {metadata?.attributes !== undefined && metadata.attributes.length > 0 ? (
             <div className="token-panel card">
-              <p className="token-panel-title">Traits</p>
+              <p className="token-panel-title">{t("Traits")}</p>
               <dl className="token-traits">
                 {/* Same bookkeeping split the single-token panel uses. */}
                 {metadata.attributes.filter((a) => isDisplayable(a.trait_type)).map((a) => (

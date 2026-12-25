@@ -607,13 +607,13 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                     {tr("All")}
                   </Sortie>
                   <Sortie active={seal === "opened"} onClick={() => setSeal("opened")} tone="opened">
-                    {tr("Opened")}{opened === undefined ? "" : ` ${opened.size.toLocaleString()}`}
+                    {tr("Opened")}{opened === undefined ? "" : ` ${opened.size.toLocaleString("en-US")}`}
                   </Sortie>
                   <Sortie active={seal === "sealed"} onClick={() => setSeal("sealed")} tone="sealed">
                     {tr("Sealed")}
                     {opened === undefined || supply === undefined
                       ? ""
-                      : ` ${Math.max(0, Number(supply) - opened.size).toLocaleString()}`}
+                      : ` ${Math.max(0, Number(supply) - opened.size).toLocaleString("en-US")}`}
                   </Sortie>
                 </div>
               ) : null}
@@ -652,7 +652,7 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                     onChange={(v) => setTraitFilter(v === "" ? {} : { Rarity: v })}
                     options={[
                       { value: "", label: tr("All rarities") },
-                      ...rarityOptions.map(([value, count]) => ({ value, label: tr(value), note: String(count) })),
+                      ...rarityOptions.map(([value, count]) => ({ value, label: value, note: String(count) })),
                     ]}
                   />
                 </div>
@@ -838,7 +838,7 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                   <div className="coll-more">
                     <p className="coll-more-count">
                       {tr(shown.length === 1 ? "{count} piece" : "{count} pieces", {
-                        count: shown.length.toLocaleString(),
+                        count: shown.length.toLocaleString("en-US"),
                       })}
                     </p>
                   </div>
@@ -860,8 +860,8 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                         matched: <b>{formatCount(BigInt(shown.length))}</b>,
                       })
                     : tr("{shown} of {total}", {
-                        shown: shown.length.toLocaleString(),
-                        total: Number(supply).toLocaleString(),
+                        shown: shown.length.toLocaleString("en-US"),
+                        total: Number(supply).toLocaleString("en-US"),
                       });
                   return ids.length >= effectiveLimit ? (
                     <ShowMore

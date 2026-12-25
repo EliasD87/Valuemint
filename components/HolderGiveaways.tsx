@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DRAWS, type PerkDraw } from "@/config/draws";
 import { TrenchesPerk } from "@/components/TrenchesPerk";
-import { useT } from "@/lib/i18n";
+import { useLocaleTag, useT } from "@/lib/i18n";
 import "./HolderGiveaways.css";
 
 /**
@@ -20,8 +20,8 @@ import "./HolderGiveaways.css";
 const running = DRAWS.find((d) => d.drawSeed === undefined);
 const past = DRAWS.filter((d) => d.drawSeed !== undefined);
 
-function dateText(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+function dateText(iso: string, tag: string): string {
+  return new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export function RunningGiveaway() {
@@ -46,6 +46,7 @@ export function GiveawaysPanel() {
 /** A finished giveaway: the prize, the result in a line, and the way to its page. */
 function GiveawayRow({ draw }: { draw: PerkDraw }) {
   const t = useT();
+  const tag = useLocaleTag();
   const sentCount = Object.keys(draw.sent).length;
   const allSent = draw.winners > 0 && sentCount >= draw.winners;
   return (
@@ -56,8 +57,8 @@ function GiveawayRow({ draw }: { draw: PerkDraw }) {
         <span className="hg-row-title">{t(draw.title)}</span>
         <span className="hg-row-meta">
           {draw.winners === 1
-            ? t("Completed {date} · {count} winner", { date: dateText(draw.drawAt), count: draw.winners })
-            : t("Completed {date} · {count} winners", { date: dateText(draw.drawAt), count: draw.winners })}
+            ? t("Completed {date} · {count} winner", { date: dateText(draw.drawAt, tag), count: draw.winners })
+            : t("Completed {date} · {count} winners", { date: dateText(draw.drawAt, tag), count: draw.winners })}
           {allSent ? t(", all sent") : ""}
         </span>
       </span>

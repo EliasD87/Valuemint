@@ -14,7 +14,7 @@ import { KolWall } from "@/components/KolWall";
 import { KOLS, kolLocal, xHandle, type Kol, kolCard } from "@/config/kols";
 import { useKolRewards, type Stage } from "@/hooks/useKolRewards";
 import { formatSoso } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { currentTag, useT } from "@/lib/i18n";
 import "@/styles/kols.css";
 
 /**
@@ -103,7 +103,7 @@ const STAGE_LABEL: Record<Stage, string> = {
  * claiming actually stopped at 19:51 UTC.
  */
 const day = (unix: number) =>
-  new Date(unix * 1000).toLocaleString(undefined, {
+  new Date(unix * 1000).toLocaleString(currentTag(), {
     day: "numeric",
     month: "short",
     hour: "numeric",

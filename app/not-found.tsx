@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { GuideText } from "@/components/GuideHowTo";
 
 export const metadata: Metadata = {
   title: "Not found",
@@ -18,19 +19,20 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <section className="page section state-page">
-      <p className="eyebrow">Not found</p>
-      <h1>There&rsquo;s nothing at this address.</h1>
+      <p className="eyebrow"><GuideText text="Not found" /></p>
+      <h1>
+        <GuideText text="There’s nothing at this address." />
+      </h1>
       <p className="lede">
-        Either the link is wrong, or it points at a contract that is not an ERC-721 on
-        ValueChain. The marketplace only shows what it can actually read from the chain.
+        <GuideText text="Either the link is wrong, or it points at a contract that is not an ERC-721 on ValueChain. The marketplace only shows what it can actually read from the chain." />
       </p>
 
       <div className="wrap-row state-actions">
         <Link className="btn btn-primary btn-lg" href="/collections">
-          Browse collections
+          <GuideText text="Browse collections" />
         </Link>
         <Link className="btn btn-lg" href="/">
-          Go to Explore
+          <GuideText text="Go to Explore" />
         </Link>
       </div>
     </section>

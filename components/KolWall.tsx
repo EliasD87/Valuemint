@@ -4,18 +4,24 @@ import type { AnimationEvent, MouseEvent } from "react";
 import Image from "next/image";
 import { KOLS, kolLocal, xHandle, type Kol } from "@/config/kols";
 import { KOL_POSTS, type KolPost } from "@/config/kolPosts";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT, type Locale } from "@/lib/i18n";
 import "./KolWall.css";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  pt: ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."],
+};
 
 /**
  * "28 Sep", built by hand: `toLocaleDateString` can differ between the server
  * render and the browser, and a date that changes on hydration is a mismatch.
  */
-const shortDate = (iso: string) => {
+const shortDate = (iso: string, locale: Locale) => {
   const [, m, d] = iso.split("-").map(Number);
-  return m === undefined || d === undefined ? iso : `${d} ${MONTHS[m - 1] ?? ""}`;
+  if (m === undefined || d === undefined) return iso;
+  if (locale === "zh" || locale === "ja") return `${m}月${d}日`;
+  if (locale === "pt") return `${d} de ${MONTHS.pt[m - 1] ?? ""}`;
+  return `${d} ${MONTHS.en[m - 1] ?? ""}`;
 };
 
 /**
@@ -170,6 +176,7 @@ function settle(e: AnimationEvent<HTMLElement>) {
  */
 function Post({ post, kol, order }: { post: KolPost; kol: Kol; order: number }) {
   const t = useT();
+  const locale = useLocale();
   const handle = kol.x === undefined ? undefined : xHandle(kol.x);
 
   return (
@@ -197,7 +204,7 @@ function Post({ post, kol, order }: { post: KolPost; kol: Kol; order: number }) 
 
         <footer className="kw-card-foot">
           <span className="kw-tag mono">1/1 #{kol.n}</span>
-          <time dateTime={post.date}>{shortDate(post.date)}</time>
+          <time dateTime={post.date}>{shortDate(post.date, locale)}</time>
         </footer>
       </div>
     </article>

@@ -21,6 +21,9 @@ import "@/styles/bulklist.css";
  * wallet, unlisted — so there is no price to type, only a choice of which.
  */
 const NO_LEVEL = "Unsorted";
+
+/** A level is a trait value, so it stays as its collection wrote it. "Unsorted" is ours. */
+const levelName = (t: (text: string) => string, name: string) => (name === NO_LEVEL ? t(name) : name);
 const ALL = "All";
 
 export interface BulkCancelItem {
@@ -65,7 +68,7 @@ export function BulkCancel({
   const asking = chosen.list.reduce((sum, it) => sum + it.order.priceWei, 0n);
   const what = chosen.name === ALL || chosen.name === NO_LEVEL ? "" : `${chosen.name} `;
   /** The level in the visitor's language, or nothing when the choice is every listing. */
-  const levelShown = what === "" ? undefined : t(chosen.name);
+  const levelShown = what === "" ? undefined : levelName(t, chosen.name);
 
   if (!open) {
     return (
@@ -101,7 +104,7 @@ export function BulkCancel({
               disabled={progress.busy}
               onClick={() => setLevel(g.name)}
             >
-              {t(g.name)}
+              {levelName(t, g.name)}
               <b>{formatCount(BigInt(g.list.length))}</b>
             </button>
           ))}

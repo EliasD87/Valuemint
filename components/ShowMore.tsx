@@ -38,7 +38,7 @@ export function ShowMore({
         </svg>
       </button>
       <p className="show-more-count">
-        {note ?? t("{shown} of {total}", { shown: shown.toLocaleString(), total: total.toLocaleString() })}
+        {note ?? t("{shown} of {total}", { shown: shown.toLocaleString("en-US"), total: total.toLocaleString("en-US") })}
       </p>
     </div>
   );

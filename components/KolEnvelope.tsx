@@ -10,7 +10,7 @@ import { kolLocal, xHandle } from "@/config/kols";
 import type { useKolRewards } from "@/hooks/useKolRewards";
 import { formatSoso } from "@/lib/format";
 import { renderKolShareImage } from "@/lib/kolShareImage";
-import { useT } from "@/lib/i18n";
+import { currentTag, useT } from "@/lib/i18n";
 import "./KolEnvelope.css";
 
 /**
@@ -320,7 +320,7 @@ export function KolEnvelope({
 }
 
 const until = (unix: number) =>
-  new Date(unix * 1000).toLocaleString(undefined, {
+  new Date(unix * 1000).toLocaleString(currentTag(), {
     day: "numeric",
     month: "short",
     hour: "numeric",

@@ -50,7 +50,7 @@ export function GenesisFrame({
           <span className="gframe-word">
             ValueChain <span>Genesis</span>
           </span>
-          <span className="gframe-tier">{tier !== undefined ? t(tier) : (sealedLabel ?? " ")}</span>
+          <span className="gframe-tier">{tier ?? (sealedLabel ?? " ")}</span>
         </span>
       </div>
     </div>

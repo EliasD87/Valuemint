@@ -315,7 +315,7 @@ function Features() {
     {
       href: "/portfolio",
       title: "Your portfolio",
-      text: "Everything you hold, what it is worth at the floor, and the offers waiting on it.",
+      text: "Everything you hold, what you have listed, and the offers waiting on it.",
       art: WALLET_ART.slice(0, 3),
     },
   ];

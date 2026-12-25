@@ -212,7 +212,7 @@ export default function Trenches() {
               {/* Small print, taking almost no room (owner, 2026-10-24). */}
               <p className="trx-meta">
                 {tr("{count} depths", { count: TIERS.length })}
-                {supply === undefined ? null : <> · {tr("{count} claimed", { count: supply.toLocaleString() })}</>} · {tr("free, gas only")}
+                {supply === undefined ? null : <> · {tr("{count} claimed", { count: supply.toLocaleString("en-US") })}</>} · {tr("free, gas only")}
               </p>
             </div>
 
@@ -546,7 +546,7 @@ function DepthCard({ tier, minted, status }: { tier: Tier; minted: number | unde
         meta={
           <>
             <b>{tier.min === 0 ? tr("Any trade") : formatVolume(tier.min)}</b>
-            {minted === undefined ? null : minted === 0 ? ` · ${tr("none yet")}` : ` · ${tr("{count} claimed", { count: minted.toLocaleString() })}`}
+            {minted === undefined ? null : minted === 0 ? ` · ${tr("none yet")}` : ` · ${tr("{count} claimed", { count: minted.toLocaleString("en-US") })}`}
           </>
         }
       />

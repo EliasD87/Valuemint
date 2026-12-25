@@ -13,7 +13,7 @@ import { bundledArtworkFor, cachedArtwork, soleArtworkFor, thumbnailFor } from "
 import { useGridColumns } from "@/hooks/useGridColumns";
 import { holdingsAnchor } from "@/lib/anchors";
 import { floorForTier } from "@/lib/floors";
-import { formatCount, formatSoso, formatSosoFixed } from "@/lib/format";
+import { formatCount, formatSoso } from "@/lib/format";
 import { isFilterable } from "@/lib/traitRoles";
 import { isTierTrait } from "@/lib/tokenMetadata";
 import type { ChainToken } from "@/hooks/useEverything";
@@ -32,13 +32,20 @@ const SORTS: Array<{ value: Sort; label: string }> = [
 /** Rows of cards drawn before "Show more". A page is whole rows, never a ragged one. */
 const ROWS_PER_PAGE = 5;
 
+/** Always first in the list, in this order, when the wallet holds them (owner, 2026-12-25). */
+const FIRST: readonly string[] = [
+  "0xcd30d4bcaa99e556b70a2c4bdfc4050d26e48d30", // Cybereator
+  "0x371c4f7f68be3e558b89cc1f0fb113851c76e750", // SoDEX Blind Box
+];
+const rankOf = (address: string) => {
+  const at = FIRST.indexOf(address.toLowerCase());
+  return at === -1 ? FIRST.length : at;
+};
+
 interface Group {
   address: `0x${string}`;
   name: string;
   items: ChainToken[];
-  /** Every priced piece at its floor, in wei. */
-  value: bigint;
-  priced: number;
   listed: number;
   image?: string;
 }
@@ -53,9 +60,8 @@ interface Group {
  * under it, so the only way to see what a wallet held across everything was to
  * scroll the length of the page, and the only way to find one piece was to
  * know which section it was in. The side list answers the first question at a
- * glance — each collection with its count, its value at floor and its share of
- * the whole, as a bar — and the grid with search, a listed filter and a sort
- * answers the second.
+ * glance — each collection with its count — and the grid with search, a listed
+ * filter and a sort answers the second.
  *
  * **Per-collection tools live on the collection.** Bulk listing and bulk
  * delisting act on one contract, so they appear once one is picked, in a bar
@@ -63,8 +69,9 @@ interface Group {
  * held there, never on whatever the filters happen to be showing: a filter is
  * a reading convenience and must not quietly change what a button does.
  *
- * **Values use the rule the cards use** (`floorForTier`), so the side list, the
- * header total and the plates on the cards always add up to each other.
+ * **The list shows no money (owner, 2026-12-25).** Each row used to carry its
+ * pieces priced at the floor, which reads as what they are worth and is only an
+ * estimate: one cheap listing moves it, and nobody has offered it.
  *
  * Shared by /portfolio and /address/…; `own` turns off what only a holder can
  * do — bulk listing a stranger's pieces is not something the viewer can sign.
@@ -106,7 +113,7 @@ export function PortfolioHoldings({
   const valueOf = (t: ChainToken) =>
     floorForTier(t.tier, tierRowsFor(t.collection), floorFor(t.collection));
 
-  /** One entry per collection, most valuable first. */
+  /** One entry per collection: the pinned two, then whatever they hold most of. */
   const groups = useMemo(() => {
     const map = new Map<string, Group>();
     for (const t of tokens) {
@@ -115,27 +122,20 @@ export function PortfolioHoldings({
         address: t.collection,
         name: t.collectionName,
         items: [],
-        value: 0n,
-        priced: 0,
         listed: 0,
       };
       g.items.push(t);
-      const v = floorForTier(t.tier, tierRowsFor(t.collection), floorFor(t.collection));
-      if (v !== undefined) {
-        g.value += v;
-        g.priced += 1;
-      }
       if (t.listing !== undefined) g.listed += 1;
       /* The same picture ListPrompt and the cards would show for it. */
       g.image ??= soleArtworkFor(t.collection) ?? bundledArtworkFor(t.image, t.uri) ?? cachedArtwork(thumbnailFor(t.image) ?? t.image);
       map.set(key, g);
     }
-    return [...map.values()].sort((a, b) =>
-      a.value !== b.value ? (b.value > a.value ? 1 : -1) : b.items.length - a.items.length,
+    return [...map.values()].sort(
+      (a, b) =>
+        rankOf(a.address) - rankOf(b.address) || b.items.length - a.items.length || a.name.localeCompare(b.name),
     );
-  }, [tokens, floorFor, tierRowsFor]);
+  }, [tokens]);
 
-  const total = groups.reduce((sum, g) => sum + g.value, 0n);
   const order = new Map(groups.map((g, i) => [g.address.toLowerCase(), i]));
   const group = selected === undefined ? undefined : groups.find((g) => g.address.toLowerCase() === selected);
   /**
@@ -311,16 +311,10 @@ export function PortfolioHoldings({
               <span className="pf-c-meta">
                 {tr(tokens.length === 1 ? "{count} piece" : "{count} pieces", { count: formatCount(BigInt(tokens.length)) })}
               </span>
-              <span className="pf-c-value">
-                <Soso size={11}>{formatSosoFixed(total)}</Soso>
-              </span>
             </button>
           </li>
           {groups.map((g) => {
             const key = g.address.toLowerCase();
-            /* Share of the priced whole, as a bar. Width only — the numbers
-               beside it say the rest. */
-            const share = total > 0n ? Number((g.value * 1000n) / total) / 10 : 0;
             return (
               <li key={key} id={holdingsAnchor(g.address)} className="holdings-anchor">
                 <button
@@ -344,18 +338,6 @@ export function PortfolioHoldings({
                         })
                       : tr(g.items.length === 1 ? "{count} piece" : "{count} pieces", { count: formatCount(BigInt(g.items.length)) })}
                     {g.listed > 0 ? <> &middot; {tr("{count} listed", { count: formatCount(BigInt(g.listed)) })}</> : null}
-                  </span>
-                  <span className="pf-c-value">
-                    {g.priced === 0 ? (
-                      <span className="pf-c-none" title={tr("Nothing comparable is listed")}>
-                        {tr("No floor")}
-                      </span>
-                    ) : (
-                      <Soso size={11}>{formatSosoFixed(g.value)}</Soso>
-                    )}
-                  </span>
-                  <span className="pf-c-bar" aria-hidden="true">
-                    <i style={{ width: `${Math.max(share, g.priced > 0 ? 1.5 : 0)}%` }} />
                   </span>
                 </button>
               </li>

@@ -167,7 +167,7 @@ export function TokenStats({
         /* "none listed" is a claim, so it waits for the floors to have loaded:
            a tier with no row yet is unknown, not empty. */
         <Cell
-          label={t("{tier} floor", { tier: t(tier) })}
+          label={t("{tier} floor", { tier })}
           {...(tierFloor === undefined && !floorsLoading ? { note: t("none listed") } : {})}
         >
           {tierFloor === undefined ? <Dash /> : <Soso size={15}>{formatSoso(tierFloor)}</Soso>}

@@ -56,7 +56,7 @@ export function Pager({
   onPage: (page: number) => void;
 }) {
   const t = useT();
-  const zh = useLocale() === "zh";
+  const english = useLocale() === "en";
   if (pages <= 1) return null;
   return (
     <nav className="pager" aria-label={t("Pages")}>
@@ -70,10 +70,10 @@ export function Pager({
       <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
         <ArrowLeft />
         {/* "Next" alone is already "next step" in the dictionary. */}
-        {zh ? t("Previous page") : "Prev"}
+        {english ? "Prev" : t("Previous page")}
       </button>
       <button type="button" className="btn btn-sm" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>
-        {zh ? t("Next page") : "Next"}
+        {english ? "Next" : t("Next page")}
         <ArrowRight />
       </button>
     </nav>

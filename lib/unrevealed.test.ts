@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnrevealed, revealDay, revealLong, revealPending, revealShort } from "@/lib/unrevealed";
+import { isUnrevealed, revealDay, revealPending, revealShort } from "@/lib/unrevealed";
 
 const doc = (attributes: Array<{ trait_type: string; value: string | number }>) =>
   ({ name: "x", attributes }) as never;
@@ -55,13 +55,6 @@ describe("reveal wording", () => {
     expect(short.length).toBeLessThanOrEqual(7);
   });
 
-  it("reads as a sentence on the token page", () => {
-    const long = revealLong({ revealBy: "2026-10-02" });
-    expect(long.startsWith("on ")).toBe(true);
-    expect(long).toContain("October");
-    expect(long).toContain("2");
-  });
-
   /**
    * The date is a plain `YYYY-MM-DD` and has to land on that day for everybody.
    *
@@ -79,14 +72,13 @@ describe("reveal wording", () => {
 
   it("falls back to the open-ended promise when no date is set", () => {
     expect(revealShort({})).toBe("At mint-out");
-    expect(revealLong({})).toBe("when the last one is minted");
   });
 
   it("gives the bare day for a sentence that supplies its own preposition", () => {
     const day = revealDay({ revealBy: "2026-10-02" });
     expect(day).toContain("October");
     expect(day?.startsWith("on ")).toBe(false);
-    expect(revealLong({ revealBy: "2026-10-02" })).toBe(`on ${day}`);
+    expect(revealDay({ revealBy: "2026-10-02" }, "ja")).toBe("10月2日");
     expect(revealDay({})).toBeUndefined();
   });
 });

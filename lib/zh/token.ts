@@ -1,15 +1,5 @@
 /** Simplified Chinese for the token screens. See lib/i18n.zh.ts for the rules. */
 export const ZH_TOKEN: Record<string, string> = {
-  /* ---------------------------------------------------------- rarity words
-     The same values as lib/zh/explore.ts, repeated so the token screens never
-     depend on another area's file. Reached from data: tiers, level chips. */
-  Common: "普通",
-  Uncommon: "罕见",
-  Rare: "稀有",
-  Epic: "史诗",
-  Legendary: "传说",
-  SuperRare: "超稀有",
-  "Super Rare": "超稀有",
   All: "全部",
   Unsorted: "未分级",
 
@@ -508,4 +498,23 @@ export const ZH_TOKEN: Record<string, string> = {
   "Pick at least one piece": "至少选择一件藏品",
   "Sell #{id}": "出售 #{id}",
   "Sold #{id}": "已出售 #{id}",
+
+  /* Added 2026-12-25, with Japanese and Portuguese. */
+  "No artwork": "暂无图片",
+  "Edition token": "多版本藏品",
+  "You hold {count}": "你持有 {count} 件",
+  "Sellers": "卖家数",
+  "Lowest price": "最低价",
+  "Unknown": "未知",
+  "Nobody is selling this yet": "还没有人出售",
+  "This is an edition, so any holder can list some of theirs. When they do, every listing shows here with its own price.": "这是多版本藏品，任何持有人都可以挂单出售其中一部分。挂单后，每个挂单都会连同各自的价格显示在这里。",
+  "Your listing": "你的挂单",
+  "Seller": "卖家",
+  "How many to buy": "购买数量",
+  "Up to {count}": "最多 {count} 件",
+  "Buy {count} for {price} SOSO": "以 {price} SOSO 购买 {count} 件",
+  "Sell some of yours": "出售你的部分藏品",
+  "The marketplace needs permission to move these when they sell. They stay in your wallet either way. It takes one transaction, once per collection.": "成交时，市场需要获得授权才能转移这些藏品。无论是否授权，它们都留在你的钱包里。每个合集只需授权一次，一笔交易即可完成。",
+  "You hold {count}. Listings stand for 90 days and you can cancel at any time. A buyer may take some rather than all of them.": "你持有 {count} 件。挂单有效期为 90 天，你可以随时取消。买家可能只购买其中一部分。",
+  "You only hold {count}": "你只持有 {count} 件",
 };

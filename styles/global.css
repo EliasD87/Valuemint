@@ -142,7 +142,7 @@ textarea {
 .nav-link:focus-visible,
 .chip:focus-visible,
 .search-trigger:focus-visible,
-.lang-switch:focus-visible,
+.lang-button:focus-visible,
 .wallet-trigger:focus-visible,
 .theme-toggle:focus-visible {
   border-radius: var(--r-pill);
@@ -734,6 +734,11 @@ textarea {
   .wide-only {
     display: none;
   }
+}
+
+/* Its own leading space is the gap; the button's would double it. */
+.btn > .wide-only {
+  margin-left: -0.5rem;
 }
 
 

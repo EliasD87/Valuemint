@@ -48,6 +48,9 @@ function priceOf(text: string): bigint | undefined {
 /** Tokens with no published level are one group, labelled plainly. */
 const NO_LEVEL = "Unsorted";
 
+/** A level is a trait value, so it stays as its collection wrote it. "Unsorted" is ours. */
+const levelName = (t: (text: string) => string, name: string) => (name === NO_LEVEL ? t(name) : name);
+
 /**
  * What the box will accept, clamped as it is typed.
  *
@@ -285,7 +288,7 @@ export function BulkList({
               if (choosing) setSelected(firstPieces(g.ids, g.ids.length));
             }}
           >
-            {t(g.name)}
+            {levelName(t, g.name)}
             <b>{formatCount(BigInt(g.ids.length))}</b>
           </button>
         ))}
@@ -310,7 +313,7 @@ export function BulkList({
             disabled={progress.busy}
           />
           <small>
-            {t("of {count} unlisted {level}", { count: formatCount(BigInt(max)), level: t(chosen.name) })}
+            {t("of {count} unlisted {level}", { count: formatCount(BigInt(max)), level: levelName(t, chosen.name) })}
           </small>
         </label>
 
@@ -346,7 +349,7 @@ export function BulkList({
           {!choosing
             ? chosen.name === NO_LEVEL
               ? t("Choose which pieces")
-              : t("Choose which {level} pieces", { level: t(chosen.name) })
+              : t("Choose which {level} pieces", { level: levelName(t, chosen.name) })
             : pickerOpen
               ? t("Hide the list")
               : t("Change which pieces")}
@@ -368,7 +371,7 @@ export function BulkList({
 
       {choosing && pickerOpen ? (
         <PiecePicker
-          label={t("{level} pieces to list", { level: t(chosen.name) })}
+          label={t("{level} pieces to list", { level: levelName(t, chosen.name) })}
           pieces={chosen.pieces}
           selected={selected}
           disabled={progress.busy}
@@ -392,7 +395,7 @@ export function BulkList({
               { count: formatCount(BigInt(wanted)) },
             ),
             {
-              level: <b>{t(chosen.name)}</b>,
+              level: <b>{levelName(t, chosen.name)}</b>,
               batches: (
                 <b>
                   {batches === 1 ? t("1 transaction") : t("{count} transactions", { count: batches })}
@@ -407,7 +410,7 @@ export function BulkList({
           )
         ) : (
           t("Only your {level} pieces go up, at one price. Up to {max} per transaction.", {
-            level: t(chosen.name),
+            level: levelName(t, chosen.name),
             max: perTransaction,
           })
         )}
@@ -452,7 +455,7 @@ export function BulkList({
           >
             {progress.busy
               ? t("Check your wallet…")
-              : t("List {count} {level}", { count: formatCount(BigInt(wanted)), level: t(chosen.name) })}
+              : t("List {count} {level}", { count: formatCount(BigInt(wanted)), level: levelName(t, chosen.name) })}
           </button>
         )}
         <button className="btn" disabled={progress.busy} onClick={() => setOpen(false)}>
@@ -463,7 +466,7 @@ export function BulkList({
       <p className="bulk-fine">
         {t(
           "Only {level} pieces are listed, all at the same price. Other levels, and {collection} pieces you have already listed, are not touched.",
-          { level: t(chosen.name), collection: collectionName },
+          { level: levelName(t, chosen.name), collection: collectionName },
         )}
       </p>
     </div>
