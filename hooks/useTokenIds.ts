@@ -42,6 +42,8 @@ export function useTokenIds(
   collection: `0x${string}` | undefined,
   total: bigint | undefined,
   limit = 60,
+  /** Ids to leave out where the contract cannot list its own; see `useMintedIds`. */
+  skip?: ReadonlySet<string>,
 ): { ids: bigint[]; isLoading: boolean; isFetching: boolean } {
   const count = total === undefined ? 0 : Math.min(Number(total), limit);
 
@@ -91,7 +93,7 @@ export function useTokenIds(
     ids: recovered,
     settled: recoveryDone,
     isFetching: fetchingRecovered,
-  } = useMintedIds(collection, notEnumerable, limit);
+  } = useMintedIds(collection, notEnumerable, limit, skip);
 
   const ids = useMemo(
     () => (enumerated.length > 0 ? enumerated : recovered),

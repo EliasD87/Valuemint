@@ -2,6 +2,7 @@ import "server-only";
 import { numberToHex, type Hex, type PublicClient } from "viem";
 import { CHUNK, CONFIRMATIONS } from "@/lib/logScan";
 import { OWNERSHIP_INDEXED } from "@/config/ownershipIndex";
+import { newestFirst } from "@/lib/liveIds";
 import { rpc, select, selectAll, upsert } from "@/lib/supabase";
 
 /**
@@ -178,17 +179,23 @@ export async function syncTokenOwners(client: PublicClient, deadline: number): P
  */
 const MAX_LAG = 3_000n;
 
-export async function readHoldings(
-  owner: string,
-  collections: readonly string[],
-  head: bigint,
-): Promise<{ to: bigint; ids: Record<string, string[]> } | undefined> {
+/** The block the index has read to, or undefined while it is too far behind to answer from. */
+async function currentTo(head: bigint): Promise<bigint | undefined> {
   const [cursor] = await select<{ last_block: number }>(
     `index_cursor?name=eq.${OWNERS_CURSOR}&select=last_block&limit=1`,
   );
   if (cursor === undefined) return undefined;
   const to = BigInt(cursor.last_block);
-  if (head - to > MAX_LAG) return undefined;
+  return head - to > MAX_LAG ? undefined : to;
+}
+
+export async function readHoldings(
+  owner: string,
+  collections: readonly string[],
+  head: bigint,
+): Promise<{ to: bigint; ids: Record<string, string[]> } | undefined> {
+  const to = await currentTo(head);
+  if (to === undefined) return undefined;
 
   const rows = await selectAll<{ collection: string; token_id: string }>(
     `${OWNERS_TABLE}?owner=eq.${owner.toLowerCase()}&collection=in.(${collections.map((c) => c.toLowerCase()).join(",")})&select=collection,token_id`,
@@ -196,4 +203,28 @@ export async function readHoldings(
   const ids: Record<string, string[]> = {};
   for (const r of rows) (ids[r.collection] ??= []).push(r.token_id);
   return { to, ids };
+}
+
+const ZERO_ADDRESS = `0x${"0".repeat(40)}`;
+const LIVE_IDS_MS = 60_000;
+const liveIds = new Map<string, { at: number; ids: string[] }>();
+
+/**
+ * Every piece of a collection that still exists, newest first: the rows whose
+ * latest transfer was not a burn. Kept for a minute, so asking for the next
+ * stretch of a long collection does not read its nine thousand rows again.
+ */
+export async function readLiveIds(collection: string, head: bigint): Promise<string[] | undefined> {
+  const key = collection.toLowerCase();
+  const kept = liveIds.get(key);
+  if (kept !== undefined && Date.now() - kept.at < LIVE_IDS_MS) return kept.ids;
+  if ((await currentTo(head)) === undefined) return undefined;
+
+  /* Ordered, because pages of an unordered read may repeat or skip rows. */
+  const rows = await selectAll<{ token_id: string }>(
+    `${OWNERS_TABLE}?collection=eq.${key}&owner=neq.${ZERO_ADDRESS}&select=token_id&order=token_id.asc`,
+  );
+  const ids = newestFirst(rows.map((r) => r.token_id));
+  liveIds.set(key, { at: Date.now(), ids });
+  return ids;
 }

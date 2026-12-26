@@ -200,11 +200,24 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
       ? Math.max(limit, Number(supply))
       : limit;
 
+  /**
+   * Cybereator's reveal (2026-11-10): All · Opened · Sealed. Which pieces are
+   * opened comes from the opener contract's own events, so the filter does not
+   * depend on which cards happen to be loaded.
+   */
+  const isCybereator = (collection ?? "").toLowerCase() === CYBEREATOR;
+  const [seal, setSeal] = useState<SealFilter>("opened");
+  const opened = useCybereatorOpened(isCybereator);
+
+  /*
+    "Sealed" asks for sealed pieces, not for the newest sixty with the opened
+    ones then hidden: that drew 28 of 3,328, and seven more per press.
+  */
   const {
     ids,
     isLoading: findingIds,
     isFetching: loadingMore,
-  } = useTokenIds(collection, supply, effectiveLimit);
+  } = useTokenIds(collection, supply, effectiveLimit, isCybereator && seal === "sealed" ? opened : undefined);
 
   /**
    * Listings for this collection, from the shared Seaport scan.
@@ -243,15 +256,6 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
    * are simply added — a handful of extra reads, for the only pieces on the
    * page that can be acted on.
    */
-  /**
-   * Cybereator's reveal (2026-11-10): All · Opened · Sealed. Which pieces are
-   * opened comes from the opener contract's own events, so the filter does not
-   * depend on which cards happen to be loaded.
-   */
-  const isCybereator = (collection ?? "").toLowerCase() === CYBEREATOR;
-  const [seal, setSeal] = useState<SealFilter>("opened");
-  const opened = useCybereatorOpened(isCybereator);
-
   const shownIds = useMemo(() => {
     const seen = new Set(ids.map((id) => id.toString()));
     const out = [...ids];
@@ -481,7 +485,27 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
   if (headerArt.current.art.length === 0 && !isLoading) {
     headerArt.current.art = [...new Set(tokens.flatMap((t) => t.image ?? []))].slice(0, 6);
   }
-  const moreToDraw = shown.length > visible;
+  /** Every piece this view has, drawn or not. */
+  const viewTotal =
+    supply === undefined || filtering || viewComplete
+      ? shown.length
+      : Math.max(shown.length, Number(supply) - (isCybereator && seal === "sealed" ? (opened?.size ?? 0) : 0));
+  /* Asked for a longer list and still holding the shorter one. The enumerable read also refreshes itself, which is not this. */
+  const growing = loadingMore && ids.length < effectiveLimit;
+  /** The id window has another page behind it: a full window means "maybe", a short one means that was the end. */
+  const canGrow =
+    !viewComplete &&
+    supply !== undefined &&
+    ids.length > 0 &&
+    ids.length < Number(supply) &&
+    (growing || ids.length >= effectiveLimit);
+  /**
+   * Loaded but not drawn. Fewer than a page of these, with more behind the
+   * window, is left to the button below: listed pieces are added on top of the
+   * window, so the Blind Box used to offer "Show 9 more", then "Show 60 more".
+   */
+  const undrawn = shown.length - visible;
+  const moreToDraw = undrawn >= PAGE || (undrawn > 0 && !canGrow);
 
   if (!valid) {
     return (
@@ -803,7 +827,7 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                   <ShowMore
                     shown={rendered.length}
                     /* Every piece there is, not only those read so far. */
-                    total={filtering || isCybereator || supply === undefined ? shown.length : Math.max(shown.length, Number(supply))}
+                    total={viewTotal}
                     step={Math.min(PAGE, shown.length - visible)}
                     onMore={() => setVisible((n) => n + PAGE)}
                   />
@@ -813,10 +837,10 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
               {/*
                 What is on screen, and the way to get more of it.
 
-                `ids.length >= limit` is the test for "there is more", and it is doing
-                real work: if a press comes back with fewer ids than were asked for,
-                the source has given everything it has and the button takes itself
-                away. Comparing against `supply` alone would leave it sitting there
+                A full window is the test for "there is more" (`canGrow`), and it is
+                doing real work: if a press comes back with fewer ids than were asked
+                for, the source has given everything it has and the button takes
+                itself away. Comparing against `supply` alone would leave it sitting there
                 doing nothing for a collection whose explorer index is short of its own
                 `totalSupply` — which is exactly the case this page already has a
                 paragraph about.
@@ -860,17 +884,20 @@ export function CollectionView({ params, seed }: { params: Promise<{ address: st
                         matched: <b>{formatCount(BigInt(shown.length))}</b>,
                       })
                     : tr("{shown} of {total}", {
-                        shown: shown.length.toLocaleString("en-US"),
-                        total: Number(supply).toLocaleString("en-US"),
+                        shown: rendered.length.toLocaleString("en-US"),
+                        total: viewTotal.toLocaleString("en-US"),
                       });
-                  return ids.length >= effectiveLimit ? (
+                  return canGrow ? (
                     <ShowMore
                       shown={ids.length}
                       total={Number(supply)}
                       step={PAGE}
-                      busy={loadingMore}
+                      busy={growing}
                       note={far}
-                      onMore={() => setLimit((n) => n + PAGE)}
+                      onMore={() => {
+                        setLimit((n) => n + PAGE);
+                        setVisible((n) => n + PAGE);
+                      }}
                     />
                   ) : (
                     <div className="coll-more">
