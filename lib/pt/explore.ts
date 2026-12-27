@@ -183,6 +183,7 @@ export const PT_EXPLORE: Record<string, string> = {
   "Highest price in SOSO": "Maior preço em SOSO",
   "Choose a collection to filter by its traits.": "Escolha uma coleção para filtrar pelos atributos dela.",
   "Nothing for sale matches these filters.": "Nada à venda corresponde a esses filtros.",
+  "Listings are taking longer than usual to load. Still trying.": "Os anúncios estão demorando mais que o normal para carregar. Ainda tentando.",
   "The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.": "O nó não forneceu os logs de eventos agora, então os anúncios podem estar incompletos. Abra uma coleção diretamente para ver o que está à venda nela.",
   "Nothing is listed right now.": "Nada está à venda agora.",
   "Nothing across {n} collection is on offer. Listings are non-custodial, so a piece only appears here once its owner puts it up.": "Nada à venda em {n} coleção. Os anúncios não envolvem custódia, então uma peça só aparece aqui quando o proprietário a anuncia.",

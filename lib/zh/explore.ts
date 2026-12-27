@@ -227,6 +227,7 @@ export const ZH_EXPLORE: Record<string, string> = {
   "Highest price in SOSO": "最高价（SOSO）",
   "Choose a collection to filter by its traits.": "选择一个合集后，可按特征筛选。",
   "Nothing for sale matches these filters.": "没有符合这些筛选条件的挂单。",
+  "Listings are taking longer than usual to load. Still trying.": "挂单加载时间比平时长，仍在尝试。",
   "The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.":
     "节点暂时无法提供事件日志，挂单可能不完整。直接打开某个合集可查看其中的挂单。",
   "Nothing is listed right now.": "目前没有挂单。",

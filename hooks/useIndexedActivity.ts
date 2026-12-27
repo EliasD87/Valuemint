@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { indexLagMs } from "@/lib/indexLag";
+import { INDEX_RETRIES, INDEX_TIMEOUT_MS, indexRetryDelay } from "@/lib/browserScan";
 import type { ActivityRow } from "@/lib/activityRows";
 import { activityQueryKey, decodeRows, type ActivityWire } from "@/lib/activityWire";
 
@@ -36,15 +37,20 @@ function queryFor(filter: ActivityFilter): string {
   return `/api/index/activity?${params.toString()}`;
 }
 
-/** `null` means there is no usable index and the chain should be read instead. */
-async function fetchActivity(filter: ActivityFilter): Promise<ActivityWire | null> {
-  const response = await fetch(queryFor(filter), { cache: "no-store" });
-  if (!response.ok) return null;
+/**
+ * `null` means this deployment has no index. A request that failed throws, so it
+ * is asked again and the rows already on screen stay. A reader that has stopped
+ * still sends its rows, marked `behind`: history from an hour ago beats none, and
+ * nothing is bought on it.
+ */
+async function fetchActivity(filter: ActivityFilter): Promise<(ActivityWire & { behind?: boolean }) | null> {
+  const response = await fetch(queryFor(filter), { cache: "no-store", signal: AbortSignal.timeout(INDEX_TIMEOUT_MS) });
+  if (response.status === 503) return null;
+  if (!response.ok) throw new Error(`activity: ${response.status}`);
   const payload = (await response.json()) as ActivityWire;
   if (payload.indexedAt === null || !Array.isArray(payload.rows)) return null;
   const lag = indexLagMs(payload);
-  if (!Number.isFinite(lag) || lag > ACTIVITY_STALE_MS) return null;
-  return payload;
+  return !Number.isFinite(lag) || lag > ACTIVITY_STALE_MS ? { ...payload, behind: true } : payload;
 }
 
 export function useIndexedActivity(filter: ActivityFilter, enabled = true) {
@@ -61,7 +67,9 @@ export function useIndexedActivity(filter: ActivityFilter, enabled = true) {
      * does not change how often anything refreshes.
      */
     staleTime: 60_000,
-    retry: 1,
+    retry: INDEX_RETRIES,
+    retryDelay: indexRetryDelay,
+    refetchInterval: (q) => (q.state.status === "error" ? 15_000 : false),
     queryFn: () => fetchActivity(filter),
   });
 
@@ -74,6 +82,11 @@ export function useIndexedActivity(filter: ActivityFilter, enabled = true) {
     rows,
     /** Not loading once there is an answer, whether fetched or handed over by the server. */
     isLoading: rows === undefined && isLoading,
-    unavailable: isError || data === null,
+    /** Real, but the reader has stopped: the newest trades may be missing. */
+    behind: data?.behind === true,
+    /** There is no index at all: this deployment has none. */
+    missing: data === null,
+    /** Asked several times and never answered. */
+    unreachable: isError && data === undefined,
   };
 }

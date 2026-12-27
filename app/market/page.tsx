@@ -321,11 +321,13 @@ export default function Market() {
 
       {logsUnavailable ? (
         <p className="portfolio-note">
-          {tr("The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.")}
+          {listed.length === 0
+            ? tr("Listings are taking longer than usual to load. Still trying.")
+            : tr("The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.")}
         </p>
       ) : null}
 
-      {isLoading && listed.length === 0 ? (
+      {(isLoading || logsUnavailable) && listed.length === 0 ? (
         <div className="grid-tokens">
           {Array.from({ length: 8 }, (_, i) => (
             <TokenCardSkeleton key={i} />

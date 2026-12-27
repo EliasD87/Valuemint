@@ -18,6 +18,7 @@ import { createPublicClient, fallback, http, parseAbiItem, type Address, type He
 import { RPC_HTTP, valuechain } from "@/config/chain";
 import { SEAPORT, SEAPORT_FROM_BLOCK, SeaportAbi } from "@/config/seaport";
 import { scanLogs } from "@/lib/logScan";
+import { browserScanFrom, scanCoversGap } from "@/lib/browserScan";
 import { useAnyPieceApplies } from "@/hooks/useCybereatorOpened";
 import { capCandidates } from "@/lib/orderBook";
 import { useIndexedOrders } from "@/hooks/useIndexedOrders";
@@ -33,7 +34,6 @@ import {
 } from "@/lib/pendingOrders";
 import {
   isExpired,
-  orderBookFloor,
   readOrder,
   type OrderParameters,
   type ReadOrder,
@@ -124,12 +124,13 @@ interface Candidate {
  * Cached by `scanLogs`, so the first call walks the chain once and every call
  * after it reads only new blocks.
  */
-function useValidatedOrders(enabled = true) {
+/** Orders announced since `indexedBlock`, within what a browser may read (lib/browserScan.ts). */
+function useValidatedOrders(enabled: boolean, indexedBlock: bigint | undefined) {
   return useQuery({
-    queryKey: ["seaport-validated"],
+    queryKey: ["seaport-validated", indexedBlock?.toString() ?? "recent"],
     enabled,
     refetchInterval: 30_000,
-    queryFn: async (): Promise<{ candidates: Candidate[]; voidedAfter: Map<string, bigint> }> => {
+    queryFn: async (): Promise<{ candidates: Candidate[]; voidedAfter: Map<string, bigint>; whole: boolean }> => {
       /**
        * Only look back as far as a live order can possibly be.
        *
@@ -146,7 +147,8 @@ function useValidatedOrders(enabled = true) {
        * older than the window, which is the point at which sales history wants a
        * cached route of its own rather than every visitor walking the chain.
        */
-      const floor = orderBookFloor(await client.getBlockNumber(), SEAPORT_FROM_BLOCK);
+      const head = await client.getBlockNumber();
+      const floor = browserScanFrom(head, indexedBlock, SEAPORT_FROM_BLOCK);
 
       const [validated, counters] = await Promise.all([
         scanLogs(client, { address: SEAPORT, event: ORDER_VALIDATED, fromBlock: floor }),
@@ -228,7 +230,7 @@ function useValidatedOrders(enabled = true) {
       if (process.env.NODE_ENV === "development") {
         console.info(`[order book] chain scan: ${candidates.length} candidates`);
       }
-      return { candidates, voidedAfter };
+      return { candidates, voidedAfter, whole: scanCoversGap(head, indexedBlock) };
     },
   });
 }
@@ -252,20 +254,29 @@ function useOrderBookSource(enabled: boolean) {
    * keeps mining — the growth `orderBookFloor` bounds by hiding old orders
    * rather than by getting cheaper.
    *
-   * The scan stays `enabled` only while the index cannot answer, so the two are
-   * never both running: no index configured, the route down, or a reader that
-   * has stopped committing. That costs one extra round trip on the way to the
-   * fallback and keeps the chain path permanently exercised rather than
-   * becoming code nobody has run in six months.
+   * The chain is read by the browser only for the blocks since the index
+   * stopped, and never far back (lib/browserScan.ts). A request that merely
+   * failed is asked again instead. Reading the whole history here, whenever one
+   * request failed, was about 17,000 requests by 2026-12-27.
    *
    * Nothing downstream of here changed. Whichever source produced them, every
    * candidate still faces `getOrderStatus`, the counter rule, its own expiry
    * and a live fillability read before anyone is shown a price.
    */
   const indexed = useIndexedOrders(enabled);
-  const scan = useValidatedOrders(enabled && indexed.unavailable);
+  const behind = indexed.book?.behind === true;
+  const scan = useValidatedOrders(enabled && (indexed.missing || behind), indexed.book?.indexedBlock);
 
-  const data = indexed.book ?? scan.data;
+  const data = useMemo(() => {
+    const book = indexed.book;
+    if (book === undefined || !book.behind || scan.data === undefined) return book ?? scan.data;
+    const since = new Set(scan.data.candidates.map((c) => c.hash.toLowerCase()));
+    const voidedAfter = new Map(book.voidedAfter);
+    for (const [maker, at] of scan.data.voidedAfter) {
+      if ((voidedAfter.get(maker) ?? 0n) < at) voidedAfter.set(maker, at);
+    }
+    return { candidates: [...scan.data.candidates, ...book.candidates.filter((c) => !since.has(c.hash.toLowerCase()))], voidedAfter };
+  }, [indexed.book, scan.data]);
   /**
    * The server's answers about these same orders, when the index sent them.
    *
@@ -276,8 +287,9 @@ function useOrderBookSource(enabled: boolean) {
    * is bought on them — the fill path checks the chain again first.
    */
   const server: ServerChecks | undefined = indexed.book?.checks;
-  const scanning = indexed.isLoading || (indexed.unavailable && scan.isLoading);
-  const error = indexed.unavailable ? scan.error : null;
+  const scanning = indexed.isLoading || (indexed.missing && scan.isLoading);
+  /** Some orders may be missing from what is shown. */
+  const incomplete = indexed.unreachable || indexed.missing || (behind && (scan.isError || scan.data?.whole === false));
 
   /**
    * Orders this tab placed moments ago, which the scan cannot have yet.
@@ -527,7 +539,7 @@ function useOrderBookSource(enabled: boolean) {
    * held back as unverified, and an empty grid would be a lie about the
    * market rather than a fact about it.
    */
-  const logsUnavailable = (error !== null && error !== undefined) || fillChecksFailed;
+  const logsUnavailable = incomplete || fillChecksFailed;
 
   /**
    * Every token some listing names, before any of them is verified.

@@ -183,6 +183,7 @@ export const JA_EXPLORE: Record<string, string> = {
   "Highest price in SOSO": "最高価格（SOSO）",
   "Choose a collection to filter by its traits.": "特性で絞り込むには、コレクションを選んでください。",
   "Nothing for sale matches these filters.": "このフィルターに一致する販売中の作品はありません。",
+  "Listings are taking longer than usual to load. Still trying.": "出品の読み込みに時間がかかっています。引き続き試しています。",
   "The node would not serve event logs just now, so listings may be incomplete. Open a collection directly to see what is on offer in it.": "ノードが現在イベントログを返さないため、出品がすべて表示されていない可能性があります。コレクションを直接開くと、その中の出品を確認できます。",
   "Nothing is listed right now.": "現在、出品はありません。",
   "Nothing across {n} collection is on offer. Listings are non-custodial, so a piece only appears here once its owner puts it up.": "{n}件のコレクションに出品はありません。出品しても作品は預けられないため、保有者が出品した作品だけがここに表示されます。",

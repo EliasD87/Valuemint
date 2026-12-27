@@ -6,6 +6,7 @@ import type { Hex } from "viem";
 import { useAccount } from "wagmi";
 import { decodeParams, type JsonOrderParameters } from "@/lib/indexRows";
 import { indexLagMs } from "@/lib/indexLag";
+import { INDEX_RETRIES, INDEX_TIMEOUT_MS, indexRetryDelay } from "@/lib/browserScan";
 import { readOrder, type OrderParameters, type ReadOrder } from "@/lib/seaport";
 import { decodeChecks, type ServerChecks, type WireChecks } from "@/lib/orderChecks";
 
@@ -25,7 +26,7 @@ import { decodeChecks, type ServerChecks, type WireChecks } from "@/lib/orderChe
  */
 
 /**
- * How stale the index may be before the chain is read instead.
+ * How stale the index may be before the chain is read as well.
  *
  * `indexedAt` advances on every successful pass whether or not anything new was
  * found, so it is a heartbeat rather than a record of activity — a quiet market
@@ -33,9 +34,9 @@ import { decodeChecks, type ServerChecks, type WireChecks } from "@/lib/orderChe
  * minutes is six missed runs: comfortably past jitter, well short of anyone
  * noticing a stale price.
  *
- * Falling back is cheap and silent. The chain path is the one that shipped and
- * it is still there, so a stopped reader costs the speed the index was buying
- * and nothing else.
+ * The stale book is kept and the browser adds only the blocks since
+ * (lib/browserScan.ts). Throwing it away and reading the whole chain instead was
+ * cheap when it was written and thousands of requests by 2026-12-27.
  */
 const STALE_MS = 180_000;
 
@@ -57,6 +58,10 @@ export interface IndexedBook {
   checks?: ServerChecks;
   /** The index held more live orders than it sent. */
   truncated: boolean;
+  /** The last block the index has read. */
+  indexedBlock: bigint;
+  /** The index has stopped reading; the chain since `indexedBlock` is needed too. */
+  behind: boolean;
 }
 
 interface Payload {
@@ -104,23 +109,22 @@ async function fetchOwn(maker: string): Promise<IndexedCandidate[]> {
  * chain scan it may not need.
  */
 async function fetchBook(): Promise<IndexedBook | null> {
-  const response = await fetch("/api/index/orders", { cache: "no-store" });
+  const response = await fetch("/api/index/orders", { cache: "no-store", signal: AbortSignal.timeout(INDEX_TIMEOUT_MS) });
 
   /**
-   * 503 is "no index configured" and 502 is "the index is down". Both mean the
-   * same thing here and neither is an error worth retrying or surfacing: the
-   * chain path answers the question perfectly well.
+   * 503 is "no index configured", which asking again will not change. Anything
+   * else, 502 included, is a bad moment: thrown, so it is retried and the book
+   * already on screen stays.
    */
-  if (!response.ok) return null;
+  if (response.status === 503) return null;
+  if (!response.ok) throw new Error(`order book: ${response.status}`);
 
   const payload = (await response.json()) as Payload;
 
   if (payload.indexedAt === null) return null;
   const lag = indexLagMs(payload);
-  if (!Number.isFinite(lag) || lag > STALE_MS) {
-    console.warn(`[order book] index is ${Math.round(lag / 1000)}s stale; reading the chain.`);
-    return null;
-  }
+  const behind = !Number.isFinite(lag) || lag > STALE_MS;
+  if (behind) console.warn(`[order book] index is ${Math.round(lag / 1000)}s stale; adding the blocks since.`);
 
   const candidates = toCandidates(payload.orders);
 
@@ -134,10 +138,8 @@ async function fetchBook(): Promise<IndexedBook | null> {
     console.info(`[order book] index: ${candidates.length} candidates`);
   }
   const checks = decodeChecks(payload.checks);
-  const truncated = payload.truncated === true;
-  return checks === undefined
-    ? { candidates, voidedAfter, truncated }
-    : { candidates, voidedAfter, truncated, checks };
+  const book = { candidates, voidedAfter, truncated: payload.truncated === true, indexedBlock: BigInt(payload.indexedBlock), behind };
+  return checks === undefined ? book : { ...book, checks };
 }
 
 export function useIndexedOrders(enabled = true) {
@@ -150,13 +152,10 @@ export function useIndexedOrders(enabled = true) {
      * faster only re-reads the same copy — and every poll is a billed CDN
      * request (2026-10-18; it was 30s).
      */
-    refetchInterval: 60_000,
-    /**
-     * One retry, not three. A failing index is not an emergency — it is a cue
-     * to read the chain — and three rounds of backoff would hold the page in a
-     * loading state for several seconds to reach the same conclusion.
-     */
-    retry: 1,
+    refetchInterval: (q) => (q.state.status === "error" ? 10_000 : 60_000),
+    /* Asked again rather than given up on: there is no whole-chain read to fall back to. */
+    retry: INDEX_RETRIES,
+    retryDelay: indexRetryDelay,
     queryFn: fetchBook,
   });
 
@@ -185,7 +184,9 @@ export function useIndexedOrders(enabled = true) {
   return {
     book,
     isLoading,
-    /** True once we know the index cannot answer: unset, down, or too stale. */
-    unavailable: isError || data === null,
+    /** There is no index at all: this deployment has none. */
+    missing: data === null,
+    /** Asked several times and never answered. Still asking, every ten seconds. */
+    unreachable: isError && data === undefined,
   };
 }

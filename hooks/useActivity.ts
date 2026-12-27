@@ -9,7 +9,7 @@ import { SEAPORT, SEAPORT_FROM_BLOCK } from "@/config/seaport";
 import { scanLogs } from "@/lib/logScan";
 import { buildActivityRows, type ActivityLog, type ActivityRow } from "@/lib/activityRows";
 import { useIndexedActivity } from "@/hooks/useIndexedActivity";
-import { orderBookFloor } from "@/lib/seaport";
+import { browserScanFrom } from "@/lib/browserScan";
 
 /**
  * The most rows this feed will ever hold.
@@ -123,36 +123,19 @@ export function useActivity(
   const ready = useDeferred(900);
 
   /**
-   * The index first, the chain when it cannot answer.
-   *
-   * These three scans were the most expensive thing on most pages — and, once
-   * the order book moved to the index, the only thing still walking the chain
-   * for logs. `useSeaportOrders` and this hook both read `OrderValidated`, so
-   * while this kept scanning, the order book's saving was invisible: the page
-   * paid for the walk anyway, for a panel below the fold.
-   *
-   * The scanned path stays exactly where it was and runs whenever the index is
-   * unset, down, or behind. Both feed the same `buildActivityRows`, so the rows
-   * are identical whichever source produced them.
+   * From the index. The browser reads the chain only where there is no index at
+   * all, and then only its last stretch (lib/browserScan.ts): the whole history
+   * was 13,000 requests for a panel below the fold by 2026-12-27, started by any
+   * one failed request. Both feed the same `buildActivityRows`.
    */
   const indexed = useIndexedActivity({ collection, wallet, salesOnly }, ready);
 
   const query = useQuery({
     queryKey: ["seaport-activity"],
-    enabled: client !== undefined && ready && indexed.unavailable,
+    enabled: client !== undefined && ready && indexed.missing,
     staleTime: 60_000,
     queryFn: async (): Promise<ActivityResult> => {
-      /**
-       * The same floor `useSeaportOrders` scans from, and deliberately so.
-       *
-       * It was `SEAPORT_FROM_BLOCK`, which grows without bound as the chain
-       * ages — the one thing `orderBookFloor` exists to stop. It also quietly
-       * cost twice: `scanLogs` keys its cache on `fromBlock`, so the moment the
-       * head passed `deployedAt + ORDER_BOOK_WINDOW_BLOCKS` the two scans
-       * diverged and the page paid for both, exactly when the comment above
-       * claims they share.
-       */
-      const floor = orderBookFloor(await client!.getBlockNumber(), SEAPORT_FROM_BLOCK);
+      const floor = browserScanFrom(await client!.getBlockNumber(), undefined, SEAPORT_FROM_BLOCK);
       const base = { address: SEAPORT, fromBlock: floor };
 
       /**
@@ -271,9 +254,9 @@ export function useActivity(
      * against a `failed` of 0 and the comparison would read a perfectly good
      * indexed feed as a total refusal the moment those defaults drifted.
      */
-    logsUnavailable: fromIndex ? false : query.error != null || failed >= scans,
+    logsUnavailable: fromIndex ? false : indexed.unreachable || query.error != null || failed >= scans,
     /** Some event types were refused; what is shown is real but incomplete. */
-    logsPartial: fromIndex ? false : failed > 0 && failed < scans,
+    logsPartial: fromIndex ? indexed.behind : query.data !== undefined && failed < scans,
     refetch: query.refetch,
   };
 }

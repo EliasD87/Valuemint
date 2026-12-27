@@ -3,8 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 import { erc721Abi, parseAbiItem, type Address } from "viem";
-import { scanLogs } from "@/lib/logScan";
-import { orderBookFloor } from "@/lib/seaport";
 import { deployment } from "@/config/contracts";
 import { ownershipIndexed } from "@/config/ownershipIndex";
 
@@ -39,19 +37,13 @@ import { ownershipIndexed } from "@/config/ownershipIndex";
  *
  * ---
  *
- * **Transfer logs cost the same whatever you hold.**
+ * **Then transfer logs, then our own index.** Reading every transfer into a
+ * wallet cost the same whatever it held, but it grew with the chain: 5 requests
+ * in September, thousands once the node capped a read at 1,000 blocks. So the
+ * Blind Box and Cybereator come from the index (config/ownershipIndex.ts), and
+ * the explorer covers everything else. Nothing here walks the chain's history.
  *
- * Every token that has ever arrived at an address left a `Transfer(_, to, id)`
- * behind, and the node filters on that indexed `to` itself — so the work is set
- * by the block span, not by the answer's size. Measured over 200,000 blocks:
- * 22 requests, 4.3s, 707 distinct ids ever received. The same 22 requests for a
- * wallet holding 3,000.
- *
- * `scanLogs` then makes every call after the first nearly free: it remembers the
- * watermark per query and asks only for blocks mined since, which on a
- * two-second chain is a few hundred.
- *
- * The chain still decides. An inbound log says a token *arrived*, never that it
+ * The chain still decides. A list says a token *arrived*, never that it
  * is still here, so every candidate is confirmed with `ownerOf` before it counts
  * as sellable. That also sidesteps the ordering problem: a token can leave and
  * come back, and same-block in-then-out cannot be resolved from logs alone
@@ -78,57 +70,6 @@ const MAX_PER_COLLECTION = 2_000;
 
 /** The explorer backup's limit: 50 per page, so up to 3,000 pieces across every collection. */
 const EXPLORER_PAGES = 60;
-
-/**
- * The block a collection was deployed at, so the walk starts where the tokens
- * could first exist rather than at an arbitrary floor.
- *
- * This is worth one request because the span is the whole cost. Both box
- * collections were deployed at block 14,394,118 against a head of 14,479,705 —
- * 85,587 blocks, which is 5 chunks. Starting from `orderBookFloor` instead
- * would be 4,500,000 blocks and 225 chunks, for identical results.
- *
- * A contract's creation block never changes, so this is cached for the life of
- * the tab. The explorer is asked because nothing on chain reports it cheaply -
- * and if it cannot answer, the order book's floor is the fallback: slower, and
- * still correct.
- */
-const firstBlock = new Map<string, bigint>();
-
-async function firstBlockOf(address: Address, head: bigint): Promise<bigint> {
-  const key = address.toLowerCase();
-  const known = firstBlock.get(key);
-  if (known !== undefined) return known;
-
-  let from = orderBookFloor(head, 0n);
-  try {
-    const res = await fetch(`${deployment.explorer}/api/v2/addresses/${address}`, {
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.ok) {
-      const body = (await res.json()) as { creation_transaction_hash?: string; creation_tx_hash?: string };
-      const tx = body.creation_transaction_hash ?? body.creation_tx_hash;
-      if (tx !== undefined && tx !== "") {
-        const txRes = await fetch(`${deployment.explorer}/api/v2/transactions/${tx}`, {
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (txRes.ok) {
-          const t = (await txRes.json()) as { block_number?: number };
-          // Never trust it past the floor: a wrong answer must cost speed, not
-          // correctness, and a too-late start would silently hide tokens.
-          if (typeof t.block_number === "number" && BigInt(t.block_number) >= from) {
-            from = BigInt(t.block_number);
-          }
-        }
-      }
-    }
-  } catch {
-    // Fall through to the floor.
-  }
-
-  firstBlock.set(key, from);
-  return from;
-}
 
 export function useOwnedTokens(
   /** Only the collections that actually need it — non-Enumerable ones. */
@@ -166,7 +107,7 @@ export function useOwnedTokens(
         test, 2026-12-16).
       */
       const indexed = collections.filter((c) => ownershipIndexed(c));
-      const fromChain: readonly Address[] = collections.filter((c) => !ownershipIndexed(c));
+      const others: readonly Address[] = collections.filter((c) => !ownershipIndexed(c));
       let indexAnswered = indexed.length === 0;
       for (let attempt = 0; attempt < 2 && !indexAnswered; attempt++) {
         try {
@@ -192,17 +133,6 @@ export function useOwnedTokens(
           // Try once more, then the explorer below.
         }
       }
-
-      /** Every token that ever arrived at the owner in `address`, from the chain's own history. */
-      const readHistory = async (address: Address) => {
-        const inbound = await scanLogs(client!, {
-          address,
-          event: TRANSFER,
-          args: { to: owner! },
-          fromBlock: await firstBlockOf(address, head),
-        });
-        for (const log of inbound) add(address, (log.args as { tokenId?: bigint }).tokenId);
-      };
 
       /**
        * The explorer's list of what `owner` holds, kept to `addresses`.
@@ -235,8 +165,8 @@ export function useOwnedTokens(
         }
       };
 
-      await Promise.all(fromChain.map(readHistory));
-      if (!indexAnswered) await fromExplorer(indexed).catch(() => undefined);
+      const fromList = indexAnswered ? others : collections;
+      if (fromList.length > 0) await fromExplorer(fromList).catch(() => undefined);
 
       /**
        * The logs (or the index) propose; the chain disposes.
