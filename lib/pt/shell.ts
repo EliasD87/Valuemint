@@ -36,6 +36,8 @@ export const PT_SHELL: Record<string, string> = {
   "Search": "Buscar",
   "Collection, piece (Genesis 45) or 0x address": "Coleção, peça (Genesis 45) ou endereço 0x",
   "Loading collections…": "Carregando coleções…",
+  "Loading the page": "Carregando a página",
+  "Still loading. Your connection looks slow right now.": "Ainda carregando. Sua conexão parece lenta agora.",
   "No collections yet.": "Nenhuma coleção ainda.",
   "Collection": "Coleção",
   "Collection · {symbol}": "Coleção · {symbol}",

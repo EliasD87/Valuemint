@@ -185,14 +185,14 @@ export const FEATURED: FeaturedPiece[] = [
     collectionName: "Hypno Plush",
     name: "VIOLET PULSE",
     tokenId: "2",
-    image: "/featured/hypno-plush-violet-pulse.webp",
+    image: "/featured/hypno-plush-violet-pulse-v2.webp",
   },
   {
     collection: "0x01c28095bfffc9973Da4c4e8A34E9d5b6649C988",
     collectionName: "Hypno Plush",
     name: "BUBBLE POP",
     tokenId: "1",
-    image: "/featured/hypno-plush-bubble-pop.webp",
+    image: "/featured/hypno-plush-bubble-pop-v2.webp",
   },
   {
     collection: "0xfE7b74F5dbAeEA6A0Ef0385F572D60083FEFE0C0",

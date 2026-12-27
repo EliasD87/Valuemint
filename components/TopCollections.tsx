@@ -4,7 +4,7 @@ import { WarmLink } from "@/components/WarmLink";
 import { useMemo, type CSSProperties } from "react";
 import { Soso } from "@/components/Soso";
 import { avatarFor } from "@/config/covers";
-import { stillUrl } from "@/lib/media";
+import { thumbUrl } from "@/lib/smallArt";
 import { formatSoso, shortAddress } from "@/lib/format";
 import type { ExploreCollection, ExploreSummary } from "@/lib/exploreTypes";
 import { useT } from "@/lib/i18n";
@@ -123,7 +123,7 @@ export function TopCollections({
                     </span>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img className="tc-art" src={stillUrl(art, 96)} alt="" loading="lazy" decoding="async" />
+                    <img className="tc-art" src={thumbUrl(art)} alt="" loading="lazy" decoding="async" />
                   )}
                   <span className="tc-names">
                     <b>{name}</b>

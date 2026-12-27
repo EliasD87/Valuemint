@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAccount } from "wagmi";
 import { useAllCollections } from "@/hooks/useAllCollections";
 import { Art } from "@/components/Art";
+import { LateMotion } from "@/components/LateMotion";
 import { WarmChain } from "@/components/WarmChain";
 import { ListPrompt } from "@/components/ListPrompt";
 import "@/styles/home.css";
@@ -336,8 +337,7 @@ function DeckTile({
   const style = { ["--slot" as string]: slot, ["--abs" as string]: Math.abs(slot) };
 
   const img = (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <LateMotion
       src={card.image}
       alt={card.caption === undefined ? card.name : `${card.name}, ${card.caption}`}
       width={600}

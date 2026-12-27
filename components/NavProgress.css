@@ -42,6 +42,96 @@
   }
 }
 
+/*
+ * The coming page's outline, laid over the one being left. Under the sticky
+ * header (40), so the menu stays in reach while it waits.
+ */
+.page-outline {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  overflow: hidden;
+  padding-top: calc(var(--header-h) + 1.75rem);
+  background: var(--paper);
+}
+.page-outline i {
+  display: block;
+}
+
+.po-row {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+.po-pill {
+  flex: 0 0 7.5rem;
+  height: 2.25rem;
+}
+
+.po-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: clamp(0.75rem, 1.2vw, 1.1rem);
+}
+.po-card {
+  display: grid;
+  gap: 0.7rem;
+  padding-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.po-art {
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.po-line {
+  height: 0.9rem;
+  width: 58%;
+}
+.po-card .po-line {
+  margin-inline: 0.9rem;
+}
+.po-line.is-short {
+  width: 38%;
+}
+.po-title {
+  height: 2rem;
+  width: min(20rem, 70%);
+  margin-bottom: 0.9rem;
+}
+.po-panel {
+  height: 18rem;
+  margin-top: 1.75rem;
+  border-radius: var(--r-lg);
+}
+
+.po-slow {
+  position: absolute;
+  inset: auto 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .page-outline {
+    padding-top: calc(var(--header-h) + 1rem);
+  }
+  .po-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nav-progress.is-running .nav-progress-bar {
     animation: none;

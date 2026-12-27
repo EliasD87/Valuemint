@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n";
+import { HEADER_PAGES, outlineFor, type Outline } from "@/lib/pageOutline";
 import "./NavProgress.css";
 
 /**
- * A thin bar along the top of the window while a page is on its way.
+ * A thin bar along the top of the window while a page is on its way, and the
+ * new page's outline under it.
  *
  * Next prefetches every link it can see, and a prefetched page opens at once.
  * But prefetching waits until the current page has settled, and on a slow
@@ -22,19 +25,40 @@ import "./NavProgress.css";
  *
  * - A navigation that finishes within `SHOW_AFTER_MS` (a prefetched page)
  *   never shows the bar at all, so fast pages do not flicker.
- * - It finishes when the path changes, and gives up after `GIVE_UP_MS` in case
- *   the navigation never happens.
+ * - The outline covers the old page from the same moment (2026-12-27). Next
+ *   keeps the old page up until the new one is ready, so on a slow line a press
+ *   on Market left the page sitting there with a thin bar above it: 6.8 s at
+ *   1.6 Mbps. The outline needs nothing from the network. It lies over the page
+ *   rather than replacing it, so Back still returns to the same scroll position.
+ * - It finishes when the path changes. The bar used to stop at 15 s with the old
+ *   page still up, which read as the site giving up; now it says the line is
+ *   slow at `SLOW_MS` and only stands down at `GIVE_UP_MS`, in case the
+ *   navigation never happens.
  * - Portalled to `<body>`: the header has `backdrop-filter`, which makes it
  *   the containing block for anything `position: fixed` inside it.
  */
 const SHOW_AFTER_MS = 120;
-const GIVE_UP_MS = 15_000;
+const SLOW_MS = 10_000;
+const GIVE_UP_MS = 60_000;
 const FADE_MS = 400;
+
+/** After the page's own links have joined Next's queue, so these land in front of them. */
+const PREPARE_AFTER_MS = 400;
 
 type Phase = "idle" | "waiting" | "running" | "done";
 
+/** The page being left, and the shape of the one coming. */
+interface Leaving {
+  from: string;
+  outline: Outline;
+}
+
 export function NavProgress() {
+  const t = useT();
+  const router = useRouter();
   const pathname = usePathname();
+  const [leaving, setLeaving] = useState<Leaving>();
+  const [slow, setSlow] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [mounted, setMounted] = useState(false);
   /** The phase as of now, for timers and effects that must not wait on a render. */
@@ -53,24 +77,39 @@ export function NavProgress() {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => HEADER_PAGES.forEach((page) => router.prefetch(page)), PREPARE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [router]);
+
+  useEffect(() => {
     function onClick(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as Element | null)?.closest?.("a[href]");
       if (!(anchor instanceof HTMLAnchorElement)) return;
       if (anchor.target !== "" && anchor.target !== "_self") return;
       if (anchor.hasAttribute("download")) return;
+      // A button inside a link does its own thing and goes nowhere.
+      const button = (event.target as Element).closest("button");
+      if (button !== null && anchor.contains(button)) return;
 
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      // Same page, or only a #fragment: nothing is going to load.
-      if (url.pathname === window.location.pathname) return;
-
       clearTimers();
+      setSlow(false);
+      // Same page, or only a #fragment: nothing is going to load, and it calls
+      // off anything that was.
+      if (url.pathname === window.location.pathname) {
+        setLeaving(undefined);
+        return go("idle");
+      }
+
+      setLeaving({ from: window.location.pathname, outline: outlineFor(url.pathname) });
       go("waiting");
       timers.current.push(
         window.setTimeout(() => {
           if (current.current === "waiting") go("running");
         }, SHOW_AFTER_MS),
+        window.setTimeout(() => setSlow(true), SLOW_MS),
         window.setTimeout(() => go("idle"), GIVE_UP_MS),
       );
     }
@@ -97,9 +136,43 @@ export function NavProgress() {
   if (!mounted || phase === "idle" || phase === "waiting") return null;
 
   return createPortal(
-    <div className={`nav-progress is-${phase}`} aria-hidden="true">
-      <div className="nav-progress-bar" />
-    </div>,
+    <>
+      <div className={`nav-progress is-${phase}`} aria-hidden="true">
+        <div className="nav-progress-bar" />
+      </div>
+      {/* Tied to the path it left, so it goes in the same frame the new page appears. */}
+      {phase === "running" && leaving?.from === pathname ? (
+        <div className="page-outline" role="status" aria-label={t("Loading the page")}>
+          <div className="page" aria-hidden="true">
+            {leaving.outline === "cards" ? (
+              <>
+                <div className="po-row">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <i key={i} className="skeleton po-pill" />
+                  ))}
+                </div>
+                <div className="po-grid">
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <div key={i} className="po-card">
+                      <i className="skeleton po-art" />
+                      <i className="skeleton po-line" />
+                      <i className="skeleton po-line is-short" />
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <i className="skeleton po-title" />
+                <i className="skeleton po-line" />
+                <i className="skeleton po-panel" />
+              </>
+            )}
+          </div>
+          {slow ? <p className="po-slow">{t("Still loading. Your connection looks slow right now.")}</p> : null}
+        </div>
+      ) : null}
+    </>,
     document.body,
   );
 }

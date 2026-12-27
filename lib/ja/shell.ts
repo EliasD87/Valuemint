@@ -36,6 +36,8 @@ export const JA_SHELL: Record<string, string> = {
   "Search": "検索",
   "Collection, piece (Genesis 45) or 0x address": "コレクション、作品（Genesis 45）、0xアドレス",
   "Loading collections…": "コレクションを読み込み中…",
+  "Loading the page": "ページを読み込み中",
+  "Still loading. Your connection looks slow right now.": "まだ読み込み中です。現在、通信速度が遅いようです。",
   "No collections yet.": "コレクションはまだありません。",
   "Collection": "コレクション",
   "Collection · {symbol}": "コレクション · {symbol}",

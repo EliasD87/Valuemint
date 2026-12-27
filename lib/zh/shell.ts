@@ -42,6 +42,8 @@ export const ZH_SHELL: Record<string, string> = {
   Search: "搜索",
   "Collection, piece (Genesis 45) or 0x address": "合集、藏品（Genesis 45）或 0x 地址",
   "Loading collections…": "正在加载合集…",
+  "Loading the page": "正在加载页面",
+  "Still loading. Your connection looks slow right now.": "仍在加载，您当前的网络似乎较慢。",
   "No collections yet.": "暂无合集。",
   Collection: "合集",
   "Collection · {symbol}": "合集 · {symbol}",

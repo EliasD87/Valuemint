@@ -11,6 +11,8 @@ import { BAND_ART, CASCADE, WALLET_ART } from "@/config/exploreStory";
 import { coverFor } from "@/config/covers";
 import { formatCount, formatSoso } from "@/lib/format";
 import { stillUrl } from "@/lib/media";
+import { firstFrame, thumbUrl } from "@/lib/smallArt";
+import { LateMotion } from "@/components/LateMotion";
 import type { ExploreSummary } from "@/lib/exploreTypes";
 import type { CollectionSummary } from "@/hooks/useAllCollections";
 import { useT } from "@/lib/i18n";
@@ -214,8 +216,7 @@ function Mints({ collections }: { collections: readonly CollectionSummary[] }) {
                   <WarmLink key={c.address} className="ex-mint" href={`/collection/${c.address}`}>
                     <span className="ex-mint-media">
                       {art === undefined ? null : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={stillUrl(art, 480)} alt="" loading="lazy" decoding="async" />
+                        <LateMotion src={stillUrl(art, 480)} loading="lazy" decoding="async" />
                       )}
                     </span>
                     <span className="ex-mint-body">
@@ -263,7 +264,11 @@ function Featured({ market }: { market: Market }) {
               href={`/collection/${piece.collection}`}
             >
               <span className="ex-tile-media">
-                <Art src={piece.image} alt={piece.name} sizes="(max-width: 520px) 30vw, 180px" />
+                {firstFrame(piece.image) === undefined ? (
+                  <Art src={piece.image} alt={piece.name} sizes="(max-width: 520px) 30vw, 180px" />
+                ) : (
+                  <LateMotion src={piece.image} alt={piece.name} loading="lazy" decoding="async" />
+                )}
               </span>
               <span className="ex-tile-name">{piece.name}</span>
               <span className="ex-tile-sub">
@@ -329,7 +334,7 @@ function Features() {
             <span className="ex-feat-art" aria-hidden="true">
               {c.art.map((src) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+                <img key={src} src={thumbUrl(src)} alt="" loading="lazy" decoding="async" />
               ))}
             </span>
             <b className="ex-feat-title">{t(c.title)}</b>

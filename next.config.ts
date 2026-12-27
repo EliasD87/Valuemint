@@ -186,7 +186,7 @@ const nextConfig: NextConfig = {
        * waited on that round trip before showing - the page the owner
        * singled out as slow.
        */
-      ...["hero", "heroes", "boxes", "brand", "covers", "featured", "kols", "trenches", "avatars"].map((dir) => ({
+      ...["hero", "heroes", "boxes", "brand", "covers", "featured", "kols", "trenches", "avatars", "thumbs", "stills"].map((dir) => ({
         source: `/${dir}/:path*`,
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       })),
