@@ -1,5 +1,7 @@
 /** Simplified Chinese for the header, menus, footer, search and wallet. See lib/i18n.zh.ts for the rules. */
 export const ZH_SHELL: Record<string, string> = {
+  "ValueMint is under maintenance. Some pages may load slowly or not show everything.":
+    "ValueMint 正在维护。部分页面可能加载较慢或显示不完整。",
   Explore: "探索",
   Market: "市场",
   Mint: "铸造",

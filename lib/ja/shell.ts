@@ -1,5 +1,7 @@
 /** Japanese for the shell screens, in the order of lib/zh/shell.ts. See lib/i18n.ja.ts for the rules. */
 export const JA_SHELL: Record<string, string> = {
+  "ValueMint is under maintenance. Some pages may load slowly or not show everything.":
+    "ValueMintは現在メンテナンス中です。一部のページは読み込みが遅い、または表示が不完全な場合があります。",
   "Explore": "探す",
   "Market": "マーケット",
   "Mint": "ミント",

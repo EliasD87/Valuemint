@@ -1,5 +1,7 @@
 /** Brazilian Portuguese for the shell screens, in the order of lib/zh/shell.ts. See lib/i18n.pt.ts for the rules. */
 export const PT_SHELL: Record<string, string> = {
+  "ValueMint is under maintenance. Some pages may load slowly or not show everything.":
+    "A ValueMint está em manutenção. Algumas páginas podem carregar devagar ou aparecer incompletas.",
   "Explore": "Explorar",
   "Market": "Mercado",
   "Mint": "Mint",
